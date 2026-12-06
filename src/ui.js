@@ -155,13 +155,7 @@
       toolToolbar.appendChild(grpEl);
     });
 
-    function syncToolbarOrientation() {
-      const horiz = window.innerWidth <= 680 && window.innerHeight > 500;
-      toolToolbar.setAttribute('aria-orientation', horiz ? 'horizontal' : 'vertical');
-    }
-    syncToolbarOrientation();
-    window.addEventListener('resize', syncToolbarOrientation);
-
+    toolToolbar.setAttribute('aria-orientation', 'vertical');
     installFocusGroupFallback(toolToolbar);
     installFocusGroupFallback(document.querySelector('.topbar-actions'));
 

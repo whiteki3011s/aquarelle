@@ -1212,58 +1212,31 @@ input[type="range"]::-moz-range-thumb {
     font-size: 0.74rem;
   }
 
-  /* Stack horizontal brush bar cleanly at bottom of workspace above palette tray */
-  .workspace {
-    flex-direction: column;
-  }
+  /* Keep slim left brush bar same as desktop, with clear stage padding */
   .stage {
-    flex: 1 1 auto;
-    min-block-size: 0;
-    padding-inline: 10px;
+    padding-inline: 58px 8px;
     padding-block: 6px;
   }
   #paintCanvas {
-    inline-size: min(92vw, calc(54dvh * 1.36));
+    inline-size: min(calc(100vw - 74px), calc(64dvh * 1.36));
   }
   .tool-rail-wrap {
-    position: static;
-    order: 2;
-    inline-size: 100%;
-    padding: 4px 10px 0;
-    justify-content: center;
-    pointer-events: auto;
+    inset-inline-start: 6px;
+    inset-block: 6px;
   }
   .tool-rail {
-    flex-direction: row;
-    max-inline-size: 100%;
-    overflow-x: auto;
-    overflow-y: hidden;
-    padding: 5px 8px;
-    gap: 4px;
-    border-radius: var(--radius-pill);
-    scroll-snap-type: x proximity;
+    padding: 5px 4px;
+    gap: 2px;
+    border-radius: var(--radius-md);
   }
-  .tool-group {
-    flex-direction: row;
-    gap: 4px;
-  }
-  .tool-sep {
-    inline-size: 1px;
-    block-size: 20px;
-    border-block-start: 0;
-    border-inline-start: 1px solid var(--border-hairline);
-    margin-block: 0;
-    margin-inline: 2px;
-  }
-  @media (hover: hover) {
-    .tool-btn:not([aria-pressed="true"]):hover {
-      transform: translateY(-1px);
-    }
+  .tool-btn {
+    min-inline-size: 38px;
+    min-block-size: 38px;
   }
 
   .zoom-pill {
     inset-block-end: 8px;
-    inset-inline-end: 10px;
+    inset-inline-end: 8px;
     padding: 3px 5px;
   }
   .zoom-readout {
@@ -1276,7 +1249,7 @@ input[type="range"]::-moz-range-thumb {
     inset-inline: 8px;
     inset-block-start: 6px;
     inline-size: auto;
-    max-block-size: calc(100% - 60px);
+    max-block-size: calc(100% - 20px);
     padding: 13px 14px;
   }
 
@@ -1289,11 +1262,23 @@ input[type="range"]::-moz-range-thumb {
     gap: 6px;
     border-radius: 16px;
   }
+  /* Show only 2 pigment pans at a time on phone; reveal rest on horizontal swipe */
+  .pans-scroller {
+    inline-size: 118px;
+    flex: 0 0 118px;
+    gap: 6px;
+    padding: 2px 4px;
+    scroll-snap-type: x mandatory;
+    scroll-padding-inline: 4px;
+  }
   .pan-btn {
-    min-inline-size: 40px;
+    flex: 0 0 52px;
+    inline-size: 52px;
+    min-inline-size: 52px;
+    scroll-snap-align: start;
   }
   .pan-well {
-    inline-size: 30px;
+    inline-size: 32px;
     block-size: 26px;
   }
   .mix-label,
@@ -1310,44 +1295,5 @@ input[type="range"]::-moz-range-thumb {
   }
   .mixer-body {
     grid-template-columns: 1fr;
-  }
-}
-
-/* Short landscape phones: restore slim left rail so vertical space stays generous */
-@media (max-height: 500px) and (max-width: 900px) {
-  .workspace {
-    flex-direction: row;
-  }
-  .tool-rail-wrap {
-    position: absolute;
-    order: 0;
-    inline-size: auto;
-    inset-inline-start: 8px;
-    inset-block: 6px;
-    padding: 0;
-  }
-  .tool-rail {
-    flex-direction: column;
-    overflow-x: hidden;
-    overflow-y: auto;
-    border-radius: var(--radius-lg);
-    padding: 5px 4px;
-  }
-  .tool-group {
-    flex-direction: column;
-  }
-  .tool-sep {
-    inline-size: 20px;
-    block-size: 1px;
-    border-inline-start: 0;
-    border-block-start: 1px solid var(--border-hairline);
-    margin-inline: 0;
-    margin-block: 2px;
-  }
-  .stage {
-    padding-inline: 60px 10px;
-  }
-  #paintCanvas {
-    inline-size: min(68vw, calc(60dvh * 1.36));
   }
 }
