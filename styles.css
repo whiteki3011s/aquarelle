@@ -44,9 +44,12 @@ html,
 body {
   margin: 0;
   padding: 0;
+  position: fixed;
+  inset: 0;
   block-size: 100%;
   inline-size: 100%;
   overflow: hidden;
+  overscroll-behavior: none;
   background: radial-gradient(circle at 50% 35%, var(--bg-table-glow) 0%, var(--bg-table) 75%);
   color: var(--ink);
   font-family: var(--font-sans);
@@ -54,6 +57,8 @@ body {
   font-size: 14px;
   line-height: 1.4;
   -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
   user-select: none;
   -webkit-user-select: none;
 }
@@ -506,6 +511,36 @@ input {
 
 .brush-cursor.visible {
   opacity: 1;
+}
+
+/* Floating Stage Zoom Controls (accessible on desktop, tablet & mobile) */
+.zoom-pill {
+  position: absolute;
+  inset-block-end: 12px;
+  inset-inline-end: 16px;
+  z-index: 14;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px 6px;
+  background: var(--surface);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-pill);
+  box-shadow: var(--shadow-soft);
+}
+
+.mobile-paper-row {
+  display: none;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+
+.mobile-paper-label {
+  font-size: 0.72rem;
+  color: var(--ink-muted);
 }
 
 /* ==========================================================================
@@ -1088,8 +1123,12 @@ input[type="range"]::-moz-range-thumb {
     min-block-size: 42px;
   }
   .icon-btn {
-    min-inline-size: 38px;
-    min-block-size: 38px;
+    min-inline-size: 36px;
+    min-block-size: 36px;
+  }
+  .zoom-pill .icon-btn.small {
+    min-inline-size: 34px;
+    min-block-size: 34px;
   }
   input[type="range"] {
     block-size: 32px;
@@ -1097,57 +1136,218 @@ input[type="range"]::-moz-range-thumb {
   }
 }
 
-@media (max-width: 960px) {
+/* Tablet Portrait & Landscape (681px - 1040px) */
+@media (max-width: 1040px) {
   .topbar {
-    flex-wrap: wrap;
-    padding: 8px 10px;
-    gap: 6px;
+    padding: calc(8px + env(safe-area-inset-top)) 12px 6px;
+    gap: 8px;
   }
   .topbar-center {
-    order: 3;
-    margin-inline: auto;
-  }
-  .topbar-actions {
-    padding: 4px 8px;
-    gap: 4px;
-  }
-  .btn-label,
-  .zoom-group {
     display: none;
   }
+  .mobile-paper-row {
+    display: flex;
+  }
+  .mobile-paper-row .segmented {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    background: var(--surface-muted);
+    padding: 3px;
+    border-radius: var(--radius-pill);
+  }
+  .mobile-paper-row .seg-btn {
+    text-align: center;
+    padding: 5px 6px;
+    font-size: 0.72rem;
+  }
+  .btn-label {
+    display: none;
+  }
+  .stage {
+    padding-inline: 64px 14px;
+  }
   #paintCanvas {
-    inline-size: min(80vw, calc(60dvh * 1.36));
+    inline-size: min(calc(100vw - 88px), calc(66dvh * 1.36));
   }
   .tool-rail-wrap {
-    inset-inline-start: 8px;
+    inset-inline-start: 10px;
   }
   .props-panel {
-    inset-inline-end: 8px;
-    inline-size: min(260px, calc(100dvw - 74px));
+    inset-inline-end: 10px;
+    inline-size: min(272px, calc(100dvw - 76px));
+  }
+  .zoom-pill {
+    inset-block-end: 10px;
+    inset-inline-end: 12px;
   }
 }
 
-@media (max-width: 600px) {
-  .brand-title {
-    font-size: 0.88rem;
-    letter-spacing: 0.1em;
+/* Mobile Screens (<= 680px) */
+@media (max-width: 680px) {
+  .topbar {
+    padding: calc(6px + env(safe-area-inset-top)) 8px 4px;
+    gap: 6px;
   }
-  .engine-badge {
+  .topbar-brand {
+    padding: 5px 10px 5px 8px;
+  }
+  .brand-title {
+    font-size: 0.84rem;
+    letter-spacing: 0.09em;
+  }
+  .engine-badge,
+  .hide-xs {
     display: none;
   }
-  .seg-btn {
-    padding: 4px 8px;
+  .topbar-actions {
+    padding: 4px 6px;
+    gap: 3px;
+  }
+  .tb-sep {
+    margin-inline: 1px;
+    block-size: 15px;
+  }
+  .pill-btn {
+    padding: 4px 9px;
+    font-size: 0.74rem;
+  }
+
+  /* Stack horizontal brush bar cleanly at bottom of workspace above palette tray */
+  .workspace {
+    flex-direction: column;
+  }
+  .stage {
+    flex: 1 1 auto;
+    min-block-size: 0;
+    padding-inline: 10px;
+    padding-block: 6px;
+  }
+  #paintCanvas {
+    inline-size: min(92vw, calc(54dvh * 1.36));
+  }
+  .tool-rail-wrap {
+    position: static;
+    order: 2;
+    inline-size: 100%;
+    padding: 4px 10px 0;
+    justify-content: center;
+    pointer-events: auto;
+  }
+  .tool-rail {
+    flex-direction: row;
+    max-inline-size: 100%;
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding: 5px 8px;
+    gap: 4px;
+    border-radius: var(--radius-pill);
+    scroll-snap-type: x proximity;
+  }
+  .tool-group {
+    flex-direction: row;
+    gap: 4px;
+  }
+  .tool-sep {
+    inline-size: 1px;
+    block-size: 20px;
+    border-block-start: 0;
+    border-inline-start: 1px solid var(--border-hairline);
+    margin-block: 0;
+    margin-inline: 2px;
+  }
+  @media (hover: hover) {
+    .tool-btn:not([aria-pressed="true"]):hover {
+      transform: translateY(-1px);
+    }
+  }
+
+  .zoom-pill {
+    inset-block-end: 8px;
+    inset-inline-end: 10px;
+    padding: 3px 5px;
+  }
+  .zoom-readout {
+    min-inline-size: 40px;
     font-size: 0.72rem;
+    padding: 0 3px;
+  }
+
+  .props-panel {
+    inset-inline: 8px;
+    inset-block-start: 6px;
+    inline-size: auto;
+    max-block-size: calc(100% - 60px);
+    padding: 13px 14px;
+  }
+
+  .palette-tray {
+    padding: 6px 8px calc(8px + env(safe-area-inset-bottom));
   }
   .tray-inner {
+    max-inline-size: calc(100dvw - 16px);
     padding: 6px 8px;
     gap: 6px;
+    border-radius: 16px;
+  }
+  .pan-btn {
+    min-inline-size: 40px;
+  }
+  .pan-well {
+    inline-size: 30px;
+    block-size: 26px;
   }
   .mix-label,
   .picker-text {
     display: none;
   }
+  .mix-well-btn,
+  .picker-well {
+    padding: 4px;
+  }
+  .mixer-drawer {
+    inset-inline: 8px;
+    inline-size: auto;
+  }
   .mixer-body {
     grid-template-columns: 1fr;
+  }
+}
+
+/* Short landscape phones: restore slim left rail so vertical space stays generous */
+@media (max-height: 500px) and (max-width: 900px) {
+  .workspace {
+    flex-direction: row;
+  }
+  .tool-rail-wrap {
+    position: absolute;
+    order: 0;
+    inline-size: auto;
+    inset-inline-start: 8px;
+    inset-block: 6px;
+    padding: 0;
+  }
+  .tool-rail {
+    flex-direction: column;
+    overflow-x: hidden;
+    overflow-y: auto;
+    border-radius: var(--radius-lg);
+    padding: 5px 4px;
+  }
+  .tool-group {
+    flex-direction: column;
+  }
+  .tool-sep {
+    inline-size: 20px;
+    block-size: 1px;
+    border-inline-start: 0;
+    border-block-start: 1px solid var(--border-hairline);
+    margin-inline: 0;
+    margin-block: 2px;
+  }
+  .stage {
+    padding-inline: 60px 10px;
+  }
+  #paintCanvas {
+    inline-size: min(68vw, calc(60dvh * 1.36));
   }
 }

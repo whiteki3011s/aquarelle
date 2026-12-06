@@ -183,7 +183,8 @@
         syncRuntime();
       },
       onZoomStep(delta) {
-        setZoom(state.zoom + delta);
+        const factor = delta > 0 ? 1.28 : 1 / 1.28;
+        setZoom(state.zoom * factor);
       },
       onResetView() {
         state.zoom = 1;
@@ -205,7 +206,7 @@
     });
 
     function setZoom(nextZoom, anchorClientX, anchorClientY) {
-      const clamped = Math.max(0.45, Math.min(4.0, nextZoom));
+      const clamped = Math.max(0.5, Math.min(6.0, nextZoom));
       if (anchorClientX !== undefined && anchorClientY !== undefined) {
         const rect = stage.getBoundingClientRect();
         const cx = anchorClientX - (rect.left + rect.width * 0.5);
@@ -253,6 +254,25 @@
     let activePenDown = false;
     let panDrag = null;
     let pinchState = null;
+    let pendingTouch = null;
+
+    function cancelPendingTouch() {
+      if (!pendingTouch) return;
+      clearTimeout(pendingTouch.timer);
+      pendingTouch = null;
+    }
+
+    function commitPendingTouch() {
+      if (!pendingTouch) return;
+      const p = pendingTouch;
+      clearTimeout(p.timer);
+      pendingTouch = null;
+      activeStrokePointerId = p.pointerId;
+      const pt = clientToNorm(p.clientX, p.clientY);
+      strokeCtrl.begin(pt.x, pt.y, p.pressure, 'touch', p.altKey);
+      sim.render(true);
+      syncRuntime();
+    }
 
     function clientToNorm(clientX, clientY) {
       const rect = canvas.getBoundingClientRect();
@@ -288,6 +308,8 @@
       // Reject palm touch while stylus pen is active
       if (e.pointerType === 'touch' && activePenDown) return;
 
+      ui.closeOverlaysOnCompact();
+
       activePointers.set(e.pointerId, {
         x: e.clientX,
         y: e.clientY,
@@ -300,6 +322,7 @@
 
       // Two-finger pinch-zoom & pan on touch
       if (activePointers.size >= 2) {
+        cancelPendingTouch();
         if (strokeCtrl.active) {
           strokeCtrl.end();
           activeStrokePointerId = null;
@@ -307,13 +330,18 @@
         const pts = Array.from(activePointers.values());
         const dx = pts[1].x - pts[0].x;
         const dy = pts[1].y - pts[0].y;
+        const rect = stage.getBoundingClientRect();
+        const cx0 = rect.left + rect.width * 0.5;
+        const cy0 = rect.top + rect.height * 0.5;
+        const midX = (pts[0].x + pts[1].x) * 0.5;
+        const midY = (pts[0].y + pts[1].y) * 0.5;
         pinchState = {
           dist: Math.max(10, Math.hypot(dx, dy)),
-          midX: (pts[0].x + pts[1].x) * 0.5,
-          midY: (pts[0].y + pts[1].y) * 0.5,
           startZoom: state.zoom,
-          startPanX: state.panX,
-          startPanY: state.panY,
+          cx0,
+          cy0,
+          localX: (midX - cx0 - state.panX) / state.zoom,
+          localY: (midY - cy0 - state.panY) / state.zoom,
         };
         return;
       }
@@ -326,6 +354,20 @@
           startY: e.clientY,
           originPanX: state.panX,
           originPanY: state.panY,
+        };
+        return;
+      }
+
+      // Buffer first touch briefly so 2-finger pinch gestures never leave stray dots
+      if (e.pointerType === 'touch') {
+        cancelPendingTouch();
+        pendingTouch = {
+          pointerId: e.pointerId,
+          clientX: e.clientX,
+          clientY: e.clientY,
+          pressure: e.pressure,
+          altKey: e.altKey,
+          timer: setTimeout(commitPendingTouch, 65),
         };
         return;
       }
@@ -350,7 +392,7 @@
         });
       }
 
-      // Handle 2-finger pinch & pan
+      // Handle 2-finger anchored pinch & pan
       if (pinchState && activePointers.size >= 2) {
         const pts = Array.from(activePointers.values());
         const dx = pts[1].x - pts[0].x;
@@ -359,10 +401,10 @@
         const midX = (pts[0].x + pts[1].x) * 0.5;
         const midY = (pts[0].y + pts[1].y) * 0.5;
 
-        const scale = dist / pinchState.dist;
-        state.panX = pinchState.startPanX + (midX - pinchState.midX);
-        state.panY = pinchState.startPanY + (midY - pinchState.midY);
-        state.zoom = Math.max(0.45, Math.min(4.0, pinchState.startZoom * scale));
+        const nextZoom = Math.max(0.5, Math.min(6.0, pinchState.startZoom * (dist / pinchState.dist)));
+        state.zoom = nextZoom;
+        state.panX = (midX - pinchState.cx0) - pinchState.localX * nextZoom;
+        state.panY = (midY - pinchState.cy0) - pinchState.localY * nextZoom;
         applyTransform();
         syncRuntime();
         return;
@@ -373,6 +415,14 @@
         state.panY = panDrag.originPanY + (e.clientY - panDrag.startY);
         applyTransform();
         return;
+      }
+
+      if (pendingTouch && pendingTouch.pointerId === e.pointerId) {
+        if (Math.hypot(e.clientX - pendingTouch.clientX, e.clientY - pendingTouch.clientY) > 5) {
+          commitPendingTouch();
+        } else {
+          return;
+        }
       }
 
       if (!strokeCtrl.active || e.pointerId !== activeStrokePointerId) return;
@@ -387,6 +437,13 @@
     });
 
     function handlePointerEnd(e) {
+      if (pendingTouch && pendingTouch.pointerId === e.pointerId) {
+        if (e.type === 'pointerup') {
+          commitPendingTouch();
+        } else {
+          cancelPendingTouch();
+        }
+      }
       activePointers.delete(e.pointerId);
       if (activePointers.size < 2) {
         pinchState = null;
@@ -475,15 +532,15 @@
         sim.dryInstantly(true);
         syncRuntime();
       } else if (!mod && k === '[') {
-        state.size = Math.max(4, state.size - 4);
+        state.size = Math.max(2, state.size - 2);
         ui.sync();
       } else if (!mod && k === ']') {
-        state.size = Math.min(120, state.size + 4);
+        state.size = Math.min(120, state.size + 2);
         ui.sync();
       } else if (!mod && (k === '=' || k === '+')) {
-        setZoom(state.zoom + 0.18);
+        setZoom(state.zoom * 1.28);
       } else if (!mod && k === '-') {
-        setZoom(state.zoom - 0.18);
+        setZoom(state.zoom / 1.28);
       } else if (!mod && k === '0') {
         state.zoom = 1;
         state.panX = 0;

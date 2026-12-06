@@ -155,6 +155,13 @@
       toolToolbar.appendChild(grpEl);
     });
 
+    function syncToolbarOrientation() {
+      const horiz = window.innerWidth <= 680 && window.innerHeight > 500;
+      toolToolbar.setAttribute('aria-orientation', horiz ? 'horizontal' : 'vertical');
+    }
+    syncToolbarOrientation();
+    window.addEventListener('resize', syncToolbarOrientation);
+
     installFocusGroupFallback(toolToolbar);
     installFocusGroupFallback(document.querySelector('.topbar-actions'));
 
@@ -274,9 +281,20 @@
       btnToggleProps.setAttribute('aria-expanded', open ? 'true' : 'false');
     }
 
-    // Start collapsed on small screens to give canvas maximum space
-    if (window.innerWidth <= 920) {
+    // Start collapsed on tablet & mobile screens to give canvas maximum space
+    if (window.innerWidth <= 1040) {
       setPropsOpen(false);
+    }
+
+    function closeOverlaysOnCompact() {
+      if (window.innerWidth <= 1040) {
+        if (!propsPanel.classList.contains('is-collapsed')) {
+          setPropsOpen(false);
+        }
+        if (!mixerDrawer.hidden) {
+          setMixerOpen(false);
+        }
+      }
     }
 
     btnToggleProps.addEventListener('click', () => {
@@ -491,6 +509,7 @@
       sync,
       updateRuntimeFlags,
       announce,
+      closeOverlaysOnCompact,
     };
   }
 
