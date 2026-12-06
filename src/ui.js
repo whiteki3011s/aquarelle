@@ -1,0 +1,498 @@
+/**
+ * Aquarelle — UI Controller Module
+ *
+ * Manages toolbar rendering, keyboard roving-tabindex fallback,
+ * native slider progress synchronization, physical pigment tray,
+ * ceramic mixing well, free color picker, and responsive inspector.
+ */
+(function (global) {
+  'use strict';
+
+  const Aquarelle = (global.Aquarelle = global.Aquarelle || {});
+
+  const TOOL_ICONS = {
+    round:
+      '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M18.5 3.5a2.1 2.1 0 0 1 2 2L10 16l-3.5.5.5-3.5L18.5 3.5Z"/><path d="M6.5 16.5C4.8 16.8 3.5 18.2 3.5 20c2.2 0 4-1 4.5-2.5"/></svg>',
+    flat:
+      '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h14v5H5z"/><path d="M7 9v3.5a2 2 0 0 0 2 2h1v5.5a2 2 0 0 0 4 0V14.5h1a2 2 0 0 0 2-2V9"/></svg>',
+    mop:
+      '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3c-3 3.5-5 6.3-5 9.2a5 5 0 0 0 10 0C17 9.3 15 6.5 12 3Z"/><path d="M10 17v4M14 17v4"/></svg>',
+    fan:
+      '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11c2.5-4.5 13.5-4.5 16 0l-5.5 4h-5L4 11Z"/><path d="M8 8.5 10.5 15M12 7.5V15M16 8.5 13.5 15M12 15v6"/></svg>',
+    rigger:
+      '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 4 9 15"/><path d="M9 15c-1.8.8-3.8 2.8-5 5 2.5-.6 4.4-2.2 5-5Z"/></svg>',
+    dry:
+      '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M4 7h12M6 12h14M4 17h9M18 7h2M16 17h4"/></svg>',
+    splatter:
+      '<svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><circle cx="11" cy="11" r="2.8"/><circle cx="17" cy="7" r="1.5"/><circle cx="6.5" cy="6.5" r="1.2"/><circle cx="18" cy="15.5" r="1.8"/><circle cx="6" cy="16.5" r="1.4"/><circle cx="12.5" cy="18.5" r="1.1"/></svg>',
+    water:
+      '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M12 3.5C8.5 8.2 6 11.4 6 14.8a6 6 0 0 0 12 0c0-3.4-2.5-6.6-6-11.3Z"/></svg>',
+    lift:
+      '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m7 20 11-11a2.8 2.8 0 0 0-4-4L3 16v4h4Z"/><path d="M13 20h8"/></svg>',
+    salt:
+      '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M12 4v16M4 12h16M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg>',
+    mask:
+      '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="4"/><circle cx="12" cy="12" r="3.5"/></svg>',
+    smudge:
+      '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v9a2 2 0 0 0 4 0V9a2 2 0 0 1 4 0v5a7 7 0 0 1-14 0v-3a2 2 0 0 1 4 0"/></svg>',
+    pan:
+      '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M18 11V6a1.5 1.5 0 0 0-3 0v4M15 9V4.5a1.5 1.5 0 0 0-3 0V9M12 9V5.5a1.5 1.5 0 0 0-3 0V11M9 11V8.5a1.5 1.5 0 0 0-3 0v5a6 6 0 0 0 12 0V11a1.5 1.5 0 0 0-3 0"/></svg>',
+  };
+
+  function installFocusGroupFallback(toolbarEl) {
+    if ('focusGroup' in HTMLElement.prototype) return;
+    const items = Array.from(toolbarEl.querySelectorAll('button'));
+    if (!items.length) return;
+
+    items.forEach((b, i) => {
+      b.tabIndex = i === 0 ? 0 : -1;
+    });
+
+    toolbarEl.addEventListener('focusin', (e) => {
+      const idx = items.indexOf(e.target);
+      if (idx !== -1) {
+        items.forEach((b, i) => {
+          b.tabIndex = i === idx ? 0 : -1;
+        });
+      }
+    });
+
+    toolbarEl.addEventListener('keydown', (e) => {
+      const idx = items.indexOf(document.activeElement);
+      if (idx === -1) return;
+      const vertical = toolbarEl.getAttribute('aria-orientation') === 'vertical';
+      const rtl = getComputedStyle(toolbarEl).direction === 'rtl';
+      const stepMap = vertical
+        ? { ArrowDown: 1, ArrowUp: -1 }
+        : { ArrowRight: rtl ? -1 : 1, ArrowLeft: rtl ? 1 : -1 };
+
+      let next = null;
+      if (e.key in stepMap) {
+        next = (idx + stepMap[e.key] + items.length) % items.length;
+      } else if (e.key === 'Home') {
+        next = 0;
+      } else if (e.key === 'End') {
+        next = items.length - 1;
+      }
+
+      if (next !== null) {
+        e.preventDefault();
+        items[next].focus();
+      }
+    });
+  }
+
+  function syncSliderVisual(slider) {
+    slider.style.setProperty('--attr-min', slider.min || '0');
+    slider.style.setProperty('--attr-max', slider.max || '100');
+    slider.style.setProperty('--control-value', slider.value);
+  }
+
+  function createUI(state, callbacks) {
+    const Pigments = Aquarelle.Pigments;
+    const Brushes = Aquarelle.Brushes;
+
+    const statusLive = document.getElementById('statusLive');
+    function announce(msg) {
+      if (statusLive) statusLive.textContent = msg;
+    }
+
+    // ---------------------------------------------------------------------
+    // 1. Left Tool Rail
+    // ---------------------------------------------------------------------
+    const toolToolbar = document.getElementById('toolToolbar');
+    const groups = [
+      { id: 'brushes', label: 'Brushes', items: Brushes.TOOLS.filter((t) => t.group === 'brushes') },
+      { id: 'water', label: 'Water', items: Brushes.TOOLS.filter((t) => t.group === 'water') },
+      { id: 'special', label: 'Special tools', items: Brushes.TOOLS.filter((t) => t.group === 'special') },
+      {
+        id: 'nav',
+        label: 'Navigation',
+        items: [
+          {
+            id: 'pan',
+            name: 'Hand / Pan',
+            group: 'nav',
+            shortcut: 'H',
+            description: 'Pan around the watercolor sheet (or hold Space while dragging)',
+          },
+        ],
+      },
+    ];
+
+    const toolButtons = new Map();
+
+    groups.forEach((grp, gIdx) => {
+      if (gIdx > 0) {
+        const sep = document.createElement('span');
+        sep.setAttribute('role', 'separator');
+        sep.setAttribute('aria-orientation', 'horizontal');
+        sep.className = 'tool-sep';
+        toolToolbar.appendChild(sep);
+      }
+
+      const grpEl = document.createElement('div');
+      grpEl.setAttribute('role', 'group');
+      grpEl.setAttribute('aria-label', grp.label);
+      grpEl.className = 'tool-group';
+
+      for (const tool of grp.items) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'tool-btn';
+        btn.dataset.toolId = tool.id;
+        btn.setAttribute('aria-pressed', tool.id === state.toolId ? 'true' : 'false');
+        btn.setAttribute('aria-label', `${tool.name} (${tool.shortcut})`);
+        btn.title = `${tool.name} (${tool.shortcut}) — ${tool.description}`;
+        btn.innerHTML = TOOL_ICONS[tool.id] || '';
+        btn.addEventListener('click', () => {
+          callbacks.onSelectTool(tool.id);
+        });
+        grpEl.appendChild(btn);
+        toolButtons.set(tool.id, btn);
+      }
+
+      toolToolbar.appendChild(grpEl);
+    });
+
+    installFocusGroupFallback(toolToolbar);
+    installFocusGroupFallback(document.querySelector('.topbar-actions'));
+
+    // ---------------------------------------------------------------------
+    // 2. Physical Pigment Pans & Ceramic Mixing Well
+    // ---------------------------------------------------------------------
+    const pansEl = document.getElementById('pigmentPans');
+    const panButtons = new Map();
+
+    for (const pig of Pigments.LIST) {
+      const wash = Pigments.kmToSrgb(pig.K, pig.S, 0.42).hex;
+      const mid = Pigments.kmToSrgb(pig.K, pig.S, 0.95).hex;
+      const deep = Pigments.kmToSrgb(pig.K, pig.S, 1.85).hex;
+
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'pan-btn';
+      btn.dataset.pigmentId = pig.id;
+      btn.setAttribute('aria-pressed', pig.id === state.activePigmentId ? 'true' : 'false');
+      btn.title = `${pig.name} (${pig.code}) · Shift+Click to drop into Mixing Well`;
+
+      const well = document.createElement('span');
+      well.className = 'pan-well';
+      well.style.background = `linear-gradient(135deg, ${deep} 0%, ${mid} 55%, ${wash} 100%)`;
+
+      const label = document.createElement('span');
+      label.className = 'pan-name';
+      label.textContent = pig.name;
+
+      btn.append(well, label);
+      btn.addEventListener('click', (e) => {
+        if (e.shiftKey) {
+          callbacks.onAddToMix(pig);
+          announce(`Added drop of ${pig.name} to mixing well`);
+        } else {
+          callbacks.onSelectPigment(pig.id);
+        }
+      });
+
+      pansEl.appendChild(btn);
+      panButtons.set(pig.id, btn);
+    }
+
+    // Mixing Well controls
+    const btnUseMix = document.getElementById('btnUseMix');
+    const btnAddToMix = document.getElementById('btnAddToMix');
+    const btnToggleMixer = document.getElementById('btnToggleMixer');
+    const btnCloseMixer = document.getElementById('btnCloseMixer');
+    const btnClearMix = document.getElementById('btnClearMix');
+    const mixerDrawer = document.getElementById('mixerDrawer');
+    const mixPuddlePreview = document.getElementById('mixPuddlePreview');
+    const mixerLargePuddle = document.getElementById('mixerLargePuddle');
+    const mixCountBadge = document.getElementById('mixCountBadge');
+    const mixerIngredients = document.getElementById('mixerIngredients');
+    const sliderMixWater = document.getElementById('sliderMixWater');
+    const valMixWater = document.getElementById('valMixWater');
+
+    const freeColorPicker = document.getElementById('freeColorPicker');
+    const freePickerSwatch = document.getElementById('freePickerSwatch');
+    const pickerWell = freeColorPicker.closest('.picker-well');
+
+    function setMixerOpen(open) {
+      mixerDrawer.hidden = !open;
+      btnToggleMixer.setAttribute('aria-expanded', open ? 'true' : 'false');
+    }
+
+    btnToggleMixer.addEventListener('click', () => {
+      setMixerOpen(mixerDrawer.hidden);
+    });
+    btnCloseMixer.addEventListener('click', () => setMixerOpen(false));
+
+    btnUseMix.addEventListener('click', () => {
+      if (state.mixEntries.length === 0) {
+        setMixerOpen(true);
+        announce('Mixing well is empty — drop pigments to mix');
+        return;
+      }
+      callbacks.onSelectMix();
+    });
+
+    btnAddToMix.addEventListener('click', () => {
+      const pig = state.colorSource === 'custom'
+        ? state.customColor
+        : Pigments.BY_ID[state.activePigmentId] || Pigments.LIST[0];
+      callbacks.onAddToMix(pig);
+      setMixerOpen(true);
+      announce(`Added drop of ${pig.name} to mixing well`);
+    });
+
+    btnClearMix.addEventListener('click', () => {
+      callbacks.onClearMix();
+      announce('Mixing well rinsed');
+    });
+
+    syncSliderVisual(sliderMixWater);
+    sliderMixWater.addEventListener('input', () => {
+      syncSliderVisual(sliderMixWater);
+      valMixWater.textContent = `${sliderMixWater.value}%`;
+      callbacks.onChangeMixWater(Number(sliderMixWater.value) / 100);
+    });
+
+    freeColorPicker.addEventListener('input', () => {
+      freePickerSwatch.style.background = freeColorPicker.value;
+      callbacks.onSelectCustomHex(freeColorPicker.value);
+    });
+
+    // ---------------------------------------------------------------------
+    // 3. Properties Panel & Sliders
+    // ---------------------------------------------------------------------
+    const propsPanel = document.getElementById('propsPanel');
+    const btnToggleProps = document.getElementById('btnToggleProps');
+    const btnCloseProps = document.getElementById('btnCloseProps');
+
+    function setPropsOpen(open) {
+      propsPanel.classList.toggle('is-collapsed', !open);
+      btnToggleProps.setAttribute('aria-pressed', open ? 'true' : 'false');
+      btnToggleProps.setAttribute('aria-expanded', open ? 'true' : 'false');
+    }
+
+    // Start collapsed on small screens to give canvas maximum space
+    if (window.innerWidth <= 920) {
+      setPropsOpen(false);
+    }
+
+    btnToggleProps.addEventListener('click', () => {
+      setPropsOpen(propsPanel.classList.contains('is-collapsed'));
+    });
+    btnCloseProps.addEventListener('click', () => setPropsOpen(false));
+
+    const sliderDefs = [
+      { id: 'sliderSize', out: 'valSize', key: 'size', fmt: (v) => `${v} px`, map: (v) => Number(v) },
+      { id: 'sliderWater', out: 'valWater', key: 'water', fmt: (v) => `${v}%`, map: (v) => Number(v) / 100 },
+      { id: 'sliderLoad', out: 'valLoad', key: 'load', fmt: (v) => `${v}%`, map: (v) => Number(v) / 100 },
+      { id: 'sliderFlow', out: 'valFlow', key: 'flow', fmt: (v) => `${v}%`, map: (v) => Number(v) / 100 },
+      { id: 'sliderPressure', out: 'valPressure', key: 'pressureSensitivity', fmt: (v) => `${v}%`, map: (v) => Number(v) / 100 },
+    ];
+
+    const sliderEls = {};
+    for (const def of sliderDefs) {
+      const el = document.getElementById(def.id);
+      const out = document.getElementById(def.out);
+      sliderEls[def.key] = { el, out, def };
+      syncSliderVisual(el);
+      el.addEventListener('input', () => {
+        syncSliderVisual(el);
+        out.textContent = def.fmt(el.value);
+        callbacks.onChangeSetting(def.key, def.map(el.value));
+      });
+    }
+
+    const chkMaskErase = document.getElementById('chkMaskErase');
+    chkMaskErase.addEventListener('change', () => {
+      callbacks.onChangeSetting('maskErase', chkMaskErase.checked);
+    });
+
+    // ---------------------------------------------------------------------
+    // 4. Top Bar Controls
+    // ---------------------------------------------------------------------
+    const paperButtons = Array.from(document.querySelectorAll('[data-paper]'));
+    paperButtons.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        callbacks.onSelectPaper(btn.dataset.paper);
+        announce(`Paper texture set to ${btn.textContent}`);
+      });
+    });
+
+    const btnUndo = document.getElementById('btnUndo');
+    const btnRedo = document.getElementById('btnRedo');
+    const btnDry = document.getElementById('btnDry');
+    const btnPeelMask = document.getElementById('btnPeelMask');
+    const btnClear = document.getElementById('btnClear');
+    const btnZoomOut = document.getElementById('btnZoomOut');
+    const btnZoomReset = document.getElementById('btnZoomReset');
+    const btnZoomIn = document.getElementById('btnZoomIn');
+    const btnExport = document.getElementById('btnExport');
+    const wetIndicator = document.getElementById('wetIndicator');
+
+    btnUndo.addEventListener('click', () => {
+      if (btnUndo.getAttribute('aria-disabled') === 'true') return;
+      if (callbacks.onUndo()) announce('Undid last stroke');
+    });
+    btnRedo.addEventListener('click', () => {
+      if (btnRedo.getAttribute('aria-disabled') === 'true') return;
+      if (callbacks.onRedo()) announce('Redid stroke');
+    });
+    btnDry.addEventListener('click', () => {
+      callbacks.onDryInstantly();
+      announce('Paper dried instantly');
+    });
+    btnPeelMask.addEventListener('click', () => {
+      callbacks.onPeelMask();
+      announce('Masking fluid peeled off');
+    });
+    btnClear.addEventListener('click', () => {
+      callbacks.onClearCanvas();
+      announce('Canvas cleared');
+    });
+    btnZoomOut.addEventListener('click', () => callbacks.onZoomStep(-0.18));
+    btnZoomIn.addEventListener('click', () => callbacks.onZoomStep(0.18));
+    btnZoomReset.addEventListener('click', () => callbacks.onResetView());
+    btnExport.addEventListener('click', () => {
+      callbacks.onExportPNG();
+      announce('Artwork exported as PNG');
+    });
+
+    // ---------------------------------------------------------------------
+    // Sync UI Method
+    // ---------------------------------------------------------------------
+    function sync() {
+      // Tools
+      for (const [id, btn] of toolButtons.entries()) {
+        btn.setAttribute('aria-pressed', id === state.toolId ? 'true' : 'false');
+      }
+
+      const activeTool =
+        Brushes.BY_ID[state.toolId] ||
+        { name: 'Hand / Pan', group: 'nav', description: 'Drag to pan around the sheet' };
+
+      document.getElementById('propGroupLabel').textContent =
+        activeTool.group === 'brushes'
+          ? 'Brush'
+          : activeTool.group === 'water'
+          ? 'Water'
+          : activeTool.group === 'special'
+          ? 'Special Tool'
+          : 'View';
+      document.getElementById('propToolName').textContent = activeTool.name;
+      document.getElementById('propToolDesc').textContent = activeTool.description;
+      document.getElementById('maskModeRow').hidden = state.toolId !== 'mask';
+
+      // Paper preset buttons
+      paperButtons.forEach((btn) => {
+        btn.setAttribute('aria-pressed', btn.dataset.paper === state.paperPreset ? 'true' : 'false');
+      });
+
+      // Pigment pans & color source
+      for (const [id, btn] of panButtons.entries()) {
+        const active = state.colorSource === 'pigment' && id === state.activePigmentId;
+        btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+      }
+      btnUseMix.setAttribute('aria-pressed', state.colorSource === 'mix' ? 'true' : 'false');
+      pickerWell.classList.toggle('is-active', state.colorSource === 'custom');
+
+      // Active color readout
+      const color = state.activeColor;
+      const swatchPreview = Pigments.kmToSrgb(color.K, color.S, 0.95).hex;
+      const washPreview = Pigments.kmToSrgb(color.K, color.S, 0.42).hex;
+      const swatchEl = document.getElementById('activeSwatchPreview');
+      swatchEl.style.background = `radial-gradient(circle at 35% 35%, ${washPreview}, ${swatchPreview})`;
+      document.getElementById('activePigmentName').textContent = color.name;
+
+      const granText =
+        (color.granulation ?? 0.3) > 0.6
+          ? 'Granulating'
+          : (color.granulation ?? 0.3) < 0.2
+          ? 'Transparent staining'
+          : 'Balanced';
+      document.getElementById('activePigmentCode').textContent = color.code
+        ? `${color.code} · ${granText}`
+        : granText;
+
+      // Mixing well visuals
+      mixCountBadge.textContent = String(state.mixEntries.length);
+      if (state.mixEntries.length === 0) {
+        mixPuddlePreview.style.background = '#f5f2eb';
+        mixerLargePuddle.style.background = '#f5f2eb';
+        mixerIngredients.innerHTML =
+          '<p class="mixer-empty">Click <strong>+ Drop</strong> or <strong>Shift+Click</strong> pigment pans to combine colors here.</p>';
+      } else {
+        const mixed = Pigments.mixPigments(state.mixEntries, state.mixWater);
+        const midHex = mixed.preview.hex;
+        const lightHex = Pigments.kmToSrgb(mixed.K, mixed.S, 0.45).hex;
+        const bg = `radial-gradient(circle at 35% 32%, ${lightHex}, ${midHex})`;
+        mixPuddlePreview.style.background = bg;
+        mixerLargePuddle.style.background = bg;
+
+        mixerIngredients.innerHTML = '';
+        state.mixEntries.forEach((entry, index) => {
+          const row = document.createElement('div');
+          row.className = 'mix-item';
+
+          const dot = document.createElement('span');
+          dot.className = 'mix-item-dot';
+          dot.style.background = Pigments.kmToSrgb(entry.pigment.K, entry.pigment.S, 0.95).hex;
+
+          const name = document.createElement('span');
+          name.textContent = entry.pigment.name;
+
+          const ctrls = document.createElement('div');
+          ctrls.className = 'mix-item-controls';
+
+          const btnMinus = document.createElement('button');
+          btnMinus.type = 'button';
+          btnMinus.className = 'mix-step-btn';
+          btnMinus.textContent = '−';
+          btnMinus.setAttribute('aria-label', `Decrease ${entry.pigment.name} drops`);
+          btnMinus.addEventListener('click', () => callbacks.onAdjustMixDrop(index, -1));
+
+          const drops = document.createElement('span');
+          drops.className = 'mix-drops';
+          drops.textContent = `${entry.weight}×`;
+
+          const btnPlus = document.createElement('button');
+          btnPlus.type = 'button';
+          btnPlus.className = 'mix-step-btn';
+          btnPlus.textContent = '+';
+          btnPlus.setAttribute('aria-label', `Increase ${entry.pigment.name} drops`);
+          btnPlus.addEventListener('click', () => callbacks.onAdjustMixDrop(index, 1));
+
+          ctrls.append(btnMinus, drops, btnPlus);
+          row.append(dot, name, ctrls);
+          mixerIngredients.appendChild(row);
+        });
+      }
+
+      // Sync size slider if changed via keyboard shortcuts
+      const sizeObj = sliderEls.size;
+      if (Number(sizeObj.el.value) !== state.size) {
+        sizeObj.el.value = String(state.size);
+        syncSliderVisual(sizeObj.el);
+        sizeObj.out.textContent = `${state.size} px`;
+      }
+    }
+
+    function updateRuntimeFlags({ canUndo, canRedo, isWet, hasMask, zoom }) {
+      btnUndo.setAttribute('aria-disabled', canUndo ? 'false' : 'true');
+      btnRedo.setAttribute('aria-disabled', canRedo ? 'false' : 'true');
+      wetIndicator.classList.toggle('is-wet', isWet);
+      btnPeelMask.hidden = !hasMask;
+      btnZoomReset.textContent = `${Math.round(zoom * 100)}%`;
+    }
+
+    return {
+      sync,
+      updateRuntimeFlags,
+      announce,
+    };
+  }
+
+  Aquarelle.UI = { createUI };
+})(window);

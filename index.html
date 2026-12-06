@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Aquarelle — Watercolor Painting Studio</title>
+  <link rel="stylesheet" href="styles.css" />
+  <script defer src="src/pigments.js"></script>
+  <script defer src="src/paper.js"></script>
+  <script defer src="src/simulation.js"></script>
+  <script defer src="src/fallback2d.js"></script>
+  <script defer src="src/brushes.js"></script>
+  <script defer src="src/ui.js"></script>
+  <script defer src="src/main.js"></script>
+</head>
+<body>
+  <div class="studio" id="studioRoot">
+    <!-- Top Gallery Header -->
+    <header class="topbar" aria-label="Studio controls">
+      <div class="topbar-brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4">
+            <path d="M12 3.2C8.4 8.2 5.5 11.7 5.5 15.2a6.5 6.5 0 0 0 13 0c0-3.5-2.9-7-6.5-12Z" />
+            <path d="M9.2 15.4a2.8 2.8 0 0 0 2.8 2.8" stroke-linecap="round" />
+          </svg>
+        </span>
+        <h1 class="brand-title">Aquarelle</h1>
+        <span class="engine-badge" id="engineBadge" title="Rendering engine">WebGL2</span>
+      </div>
+
+      <div class="topbar-center">
+        <div class="segmented" role="group" aria-label="Paper grain">
+          <button type="button" class="seg-btn" data-paper="hot-press" aria-pressed="false" title="Smooth satin cotton finish">Hot-Press</button>
+          <button type="button" class="seg-btn" data-paper="cold-press" aria-pressed="true" title="Classic medium cotton tooth">Cold-Press</button>
+          <button type="button" class="seg-btn" data-paper="rough" aria-pressed="false" title="Deep grain & dramatic dry brush">Rough</button>
+        </div>
+      </div>
+
+      <div class="topbar-actions" role="toolbar" focusgroup="toolbar wrap" aria-label="Canvas actions" aria-controls="paintCanvas">
+        <div role="group" aria-label="History" class="action-group">
+          <button type="button" class="icon-btn" id="btnUndo" aria-label="Undo" title="Undo (Ctrl/Cmd+Z)" aria-disabled="true">
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M9 14 4 9l5-5" />
+              <path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" />
+            </svg>
+          </button>
+          <button type="button" class="icon-btn" id="btnRedo" aria-label="Redo" title="Redo (Ctrl/Cmd+Shift+Z)" aria-disabled="true">
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+              <path d="m15 14 5-5-5-5" />
+              <path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13" />
+            </svg>
+          </button>
+        </div>
+
+        <span role="separator" aria-orientation="vertical" class="tb-sep"></span>
+
+        <div role="group" aria-label="Paper state" class="action-group">
+          <button type="button" class="pill-btn" id="btnDry" title="Dry paper instantly (D)">
+            <span class="wet-dot" id="wetIndicator" aria-hidden="true"></span>
+            <span>Dry Paper</span>
+          </button>
+          <button type="button" class="pill-btn subtle-hidden" id="btnPeelMask" title="Peel all masking fluid">
+            <span>Peel Mask</span>
+          </button>
+          <button type="button" class="icon-btn" id="btnClear" aria-label="Clear canvas" title="Clear canvas">
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M4 7h16" />
+              <path d="M10 11v6M14 11v6" />
+              <path d="M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12" />
+              <path d="M9 7V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v3" />
+            </svg>
+          </button>
+        </div>
+
+        <span role="separator" aria-orientation="vertical" class="tb-sep"></span>
+
+        <div role="group" aria-label="Zoom and view" class="action-group zoom-group">
+          <button type="button" class="icon-btn" id="btnZoomOut" aria-label="Zoom out" title="Zoom out (-)">
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
+              <path d="M5 12h14" />
+            </svg>
+          </button>
+          <button type="button" class="zoom-readout" id="btnZoomReset" aria-label="Reset zoom and pan" title="Reset view (0)">100%</button>
+          <button type="button" class="icon-btn" id="btnZoomIn" aria-label="Zoom in" title="Zoom in (+)">
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
+              <path d="M12 5v14M5 12h14" />
+            </svg>
+          </button>
+        </div>
+
+        <span role="separator" aria-orientation="vertical" class="tb-sep"></span>
+
+        <div role="group" aria-label="Export and inspector" class="action-group">
+          <button type="button" class="pill-btn accent-btn" id="btnExport" title="Export artwork as PNG">
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 3v12m0 0-4-4m4 4 4-4" />
+              <path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" />
+            </svg>
+            <span class="btn-label">Export</span>
+          </button>
+          <button type="button" class="icon-btn" id="btnToggleProps" aria-label="Toggle brush properties" aria-pressed="true" aria-expanded="true" title="Brush properties">
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
+              <path d="M4 7h10M18 7h2M4 12h4M12 12h8M4 17h12M20 17h0" />
+              <circle cx="16" cy="7" r="2" />
+              <circle cx="10" cy="12" r="2" />
+              <circle cx="18" cy="17" r="2" />
+            </svg>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Studio Workspace -->
+    <div class="workspace">
+      <!-- Slim Left Vertical Brush & Tool Rail -->
+      <aside class="tool-rail-wrap" aria-label="Brushes and tools">
+        <div
+          class="tool-rail"
+          id="toolToolbar"
+          role="toolbar"
+          aria-orientation="vertical"
+          focusgroup="toolbar wrap block"
+          aria-label="Painting tools"
+          aria-controls="paintCanvas"
+        >
+          <!-- Populated dynamically from Brushes.TOOLS + Pan tool -->
+        </div>
+      </aside>
+
+      <!-- Centered Watercolor Paper Stage -->
+      <main class="stage" id="canvasStage" aria-label="Watercolor canvas workspace">
+        <div class="paper-transform" id="paperTransform">
+          <div class="paper-sheet" id="paperSheet">
+            <canvas id="paintCanvas" aria-label="Watercolor painting canvas"></canvas>
+          </div>
+        </div>
+        <div class="brush-cursor" id="brushCursor" aria-hidden="true"></div>
+      </main>
+
+      <!-- Collapsible Right Brush Properties Panel -->
+      <aside class="props-panel" id="propsPanel" aria-label="Brush properties">
+        <div class="props-header">
+          <div>
+            <div class="props-kicker" id="propGroupLabel">Brush</div>
+            <h2 class="props-title" id="propToolName">Round</h2>
+          </div>
+          <button type="button" class="icon-btn small" id="btnCloseProps" aria-label="Collapse properties panel" title="Collapse">
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
+              <path d="m9 18 6-6-6-6" />
+            </svg>
+          </button>
+        </div>
+
+        <p class="props-desc" id="propToolDesc">Versatile pointed round with pressure-sensitive taper</p>
+
+        <!-- Active Color Preview & Mask Mode Helper -->
+        <div class="active-pigment-card" id="activePigmentCard">
+          <span class="active-swatch" id="activeSwatchPreview"></span>
+          <div class="active-pigment-meta">
+            <span class="active-pigment-name" id="activePigmentName">Ultramarine</span>
+            <span class="active-pigment-sub" id="activePigmentCode">PB29 · Granulating</span>
+          </div>
+        </div>
+
+        <div class="mask-mode-row" id="maskModeRow" hidden>
+          <label class="toggle-chip">
+            <input type="checkbox" id="chkMaskErase" />
+            <span>Trim / Erase Mask</span>
+          </label>
+        </div>
+
+        <div class="sliders-stack">
+          <div class="slider-field">
+            <div class="slider-head">
+              <label for="sliderSize">Brush Size</label>
+              <output for="sliderSize" id="valSize">32 px</output>
+            </div>
+            <input type="range" id="sliderSize" min="4" max="120" step="1" value="32" />
+          </div>
+
+          <div class="slider-field">
+            <div class="slider-head">
+              <label for="sliderWater">Water Amount</label>
+              <output for="sliderWater" id="valWater">55%</output>
+            </div>
+            <input type="range" id="sliderWater" min="5" max="100" step="1" value="55" />
+            <div class="slider-scale" aria-hidden="true"><span>Dry</span><span>Soaking</span></div>
+          </div>
+
+          <div class="slider-field">
+            <div class="slider-head">
+              <label for="sliderLoad">Pigment Load</label>
+              <output for="sliderLoad" id="valLoad">68%</output>
+            </div>
+            <input type="range" id="sliderLoad" min="10" max="100" step="1" value="68" />
+            <div class="slider-scale" aria-hidden="true"><span>Transparent</span><span>Saturated</span></div>
+          </div>
+
+          <div class="slider-field">
+            <div class="slider-head">
+              <label for="sliderFlow">Flow / Spread</label>
+              <output for="sliderFlow" id="valFlow">62%</output>
+            </div>
+            <input type="range" id="sliderFlow" min="10" max="100" step="1" value="62" />
+          </div>
+
+          <div class="slider-field">
+            <div class="slider-head">
+              <label for="sliderPressure">Pressure Sensitivity</label>
+              <output for="sliderPressure" id="valPressure">75%</output>
+            </div>
+            <input type="range" id="sliderPressure" min="0" max="100" step="1" value="75" />
+          </div>
+        </div>
+
+        <div class="props-hints">
+          <span>Space + drag or 2 fingers to pan · Scroll / pinch to zoom</span>
+        </div>
+      </aside>
+    </div>
+
+    <!-- Bottom Porcelain Paint Tray & Mixing Well -->
+    <footer class="palette-tray" id="paletteTray" aria-label="Watercolor paint palette">
+      <div class="tray-inner">
+        <!-- 14 Real Pigment Pans -->
+        <div class="pans-scroller" id="pigmentPans" role="group" aria-label="Watercolor pigment pans" tabindex="0">
+          <!-- Populated dynamically from Pigments.LIST -->
+        </div>
+
+        <div class="tray-divider" aria-hidden="true"></div>
+
+        <!-- Physical Mixing Well + Free Color Picker -->
+        <div class="mixing-station" aria-label="Pigment mixing well">
+          <button type="button" class="mix-well-btn" id="btnUseMix" aria-pressed="false" title="Paint with your mixed puddle">
+            <span class="mix-puddle" id="mixPuddlePreview"></span>
+            <span class="mix-label">Mix Well</span>
+          </button>
+
+          <button type="button" class="mix-add-btn" id="btnAddToMix" title="Drop active pigment into mixing well (+)">
+            + Drop
+          </button>
+
+          <button type="button" class="mix-popover-btn" id="btnToggleMixer" aria-expanded="false" aria-controls="mixerDrawer" title="Open pigment ratio & dilution mixer">
+            <span id="mixCountBadge">0</span>
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
+              <path d="m6 15 6-6 6 6" />
+            </svg>
+          </button>
+
+          <label class="picker-well" title="Free color picker (any shade)">
+            <input type="color" id="freeColorPicker" value="#5e7f6e" aria-label="Pick any custom shade" />
+            <span class="picker-swatch" id="freePickerSwatch"></span>
+            <span class="picker-text">Custom</span>
+          </label>
+        </div>
+      </div>
+
+      <!-- Pop-up Ceramic Mixing Tray Drawer -->
+      <section class="mixer-drawer" id="mixerDrawer" hidden aria-label="Mixing well ratios">
+        <div class="mixer-header">
+          <div class="mixer-title-wrap">
+            <h3>Ceramic Mixing Well</h3>
+            <span class="mixer-sub">Subtractive Kubelka-Munk mixing · Shift-click any pan to add a drop</span>
+          </div>
+          <div class="mixer-actions">
+            <button type="button" class="pill-btn small" id="btnClearMix">Rinse Well</button>
+            <button type="button" class="icon-btn small" id="btnCloseMixer" aria-label="Close mixer">
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
+                <path d="M18 6 6 18M6 6l12 12" />
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="mixer-body">
+          <div class="mixer-puddle-large-wrap">
+            <div class="mixer-puddle-large" id="mixerLargePuddle"></div>
+            <div class="slider-field compact">
+              <div class="slider-head">
+                <label for="sliderMixWater">Well Dilution</label>
+                <output for="sliderMixWater" id="valMixWater">25%</output>
+              </div>
+              <input type="range" id="sliderMixWater" min="0" max="85" step="1" value="25" />
+            </div>
+          </div>
+
+          <div class="mixer-ingredients" id="mixerIngredients">
+            <p class="mixer-empty">Click <strong>+ Drop</strong> or <strong>Shift+Click</strong> pigment pans to combine colors here.</p>
+          </div>
+        </div>
+      </section>
+    </footer>
+
+    <!-- Live region for screen reader announcements -->
+    <p role="status" aria-live="polite" class="sr-only" id="statusLive"></p>
+  </div>
+</body>
+</html>
