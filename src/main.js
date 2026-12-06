@@ -17,7 +17,6 @@
     const stage = document.getElementById('canvasStage');
     const paperTransform = document.getElementById('paperTransform');
     const brushCursor = document.getElementById('brushCursor');
-    const engineBadge = document.getElementById('engineBadge');
 
     const SIM_WIDTH = 1200;
     const SIM_HEIGHT = 880;
@@ -27,12 +26,10 @@
     try {
       sim = new Aquarelle.WebGLSimulation(canvas, SIM_WIDTH, SIM_HEIGHT);
       isWebGL = true;
-      engineBadge.textContent = sim.kScale > 1.5 ? 'WebGL2 (8b)' : 'WebGL2';
     } catch (err) {
       console.warn('WebGL2 simulation unavailable, falling back to Canvas 2D:', err);
       sim = new Aquarelle.Canvas2DSimulation(canvas, SIM_WIDTH, SIM_HEIGHT);
       isWebGL = false;
-      engineBadge.textContent = 'Canvas 2D';
     }
 
     // Studio state

@@ -164,16 +164,6 @@ input {
   color: var(--ink);
 }
 
-.engine-badge {
-  font-size: 0.68rem;
-  font-weight: 500;
-  letter-spacing: 0.04em;
-  color: var(--ink-muted);
-  background: var(--surface-muted);
-  border-radius: var(--radius-pill);
-  padding: 2px 7px;
-}
-
 .segmented {
   display: flex;
   align-items: center;
@@ -1215,7 +1205,6 @@ input[type="range"]::-moz-range-thumb {
     font-size: 0.74rem;
     letter-spacing: 0.06em;
   }
-  .engine-badge,
   .hide-xs {
     display: none;
   }
