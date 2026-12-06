@@ -92,9 +92,11 @@ input {
 
 .studio {
   display: grid;
-  grid-template-rows: auto 1fr auto;
-  block-size: 100dvh;
-  inline-size: 100dvw;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  block-size: 100%;
+  inline-size: 100%;
+  max-inline-size: 100dvw;
   overflow: hidden;
   position: relative;
 }
@@ -108,6 +110,9 @@ input {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+  inline-size: 100%;
+  max-inline-size: 100%;
+  min-inline-size: 0;
   padding: 10px 16px;
   z-index: 20;
   pointer-events: none;
@@ -356,7 +361,9 @@ input {
   align-items: center;
   justify-content: center;
   min-block-size: 0;
+  min-inline-size: 0;
   inline-size: 100%;
+  max-inline-size: 100%;
   overflow: hidden;
 }
 
@@ -781,6 +788,9 @@ input[type="range"]::-moz-range-thumb {
   position: relative;
   display: flex;
   justify-content: center;
+  inline-size: 100%;
+  max-inline-size: 100%;
+  min-inline-size: 0;
   padding: 8px 16px calc(12px + env(safe-area-inset-bottom));
   z-index: 20;
   pointer-events: none;
@@ -1185,53 +1195,94 @@ input[type="range"]::-moz-range-thumb {
 /* Mobile Screens (<= 680px) */
 @media (max-width: 680px) {
   .topbar {
-    padding: calc(6px + env(safe-area-inset-top)) 8px 4px;
-    gap: 6px;
+    padding: calc(6px + env(safe-area-inset-top)) 6px 4px;
+    gap: 5px;
   }
   .topbar-brand {
-    padding: 5px 10px 5px 8px;
+    padding: 4px 8px 4px 6px;
+    gap: 4px;
+    flex-shrink: 0;
+  }
+  .brand-mark {
+    width: 18px;
+    height: 18px;
+  }
+  .brand-mark svg {
+    width: 16px;
+    height: 16px;
   }
   .brand-title {
-    font-size: 0.84rem;
-    letter-spacing: 0.09em;
+    font-size: 0.74rem;
+    letter-spacing: 0.06em;
   }
   .engine-badge,
   .hide-xs {
     display: none;
   }
   .topbar-actions {
-    padding: 4px 6px;
-    gap: 3px;
+    flex: 1 1 auto;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+    justify-content: space-between;
+    padding: 3px 5px;
+    gap: 2px;
+  }
+  .topbar-actions::-webkit-scrollbar {
+    display: none;
+  }
+  .topbar-actions .icon-btn {
+    min-inline-size: 30px;
+    min-block-size: 30px;
+    padding: 4px;
+  }
+  .topbar-actions .icon-btn svg {
+    width: 15px;
+    height: 15px;
+  }
+  .action-group {
+    gap: 2px;
   }
   .tb-sep {
     margin-inline: 1px;
-    block-size: 15px;
+    block-size: 14px;
   }
   .pill-btn {
-    padding: 4px 9px;
-    font-size: 0.74rem;
+    min-block-size: 28px;
+    padding: 4px 8px;
+    font-size: 0.72rem;
+    gap: 4px;
   }
 
-  /* Keep slim left brush bar same as desktop, with clear stage padding */
+  /* Keep slim left brush bar inside left edge, with clear stage padding */
   .stage {
-    padding-inline: 58px 8px;
+    padding-inline: 52px 6px;
     padding-block: 6px;
   }
   #paintCanvas {
-    inline-size: min(calc(100vw - 74px), calc(64dvh * 1.36));
+    inline-size: min(calc(100% - 4px), calc(62dvh * 1.36));
   }
   .tool-rail-wrap {
     inset-inline-start: 6px;
     inset-block: 6px;
   }
   .tool-rail {
-    padding: 5px 4px;
+    padding: 4px 3px;
     gap: 2px;
     border-radius: var(--radius-md);
   }
+  .tool-group {
+    gap: 2px;
+  }
   .tool-btn {
-    min-inline-size: 38px;
-    min-block-size: 38px;
+    min-inline-size: 34px;
+    min-block-size: 34px;
+    border-radius: 9px;
+  }
+  .tool-btn svg {
+    width: 17px;
+    height: 17px;
   }
 
   .zoom-pill {
@@ -1240,8 +1291,8 @@ input[type="range"]::-moz-range-thumb {
     padding: 3px 5px;
   }
   .zoom-readout {
-    min-inline-size: 40px;
-    font-size: 0.72rem;
+    min-inline-size: 38px;
+    font-size: 0.7rem;
     padding: 0 3px;
   }
 
@@ -1254,32 +1305,45 @@ input[type="range"]::-moz-range-thumb {
   }
 
   .palette-tray {
-    padding: 6px 8px calc(8px + env(safe-area-inset-bottom));
+    padding: 4px 6px calc(6px + env(safe-area-inset-bottom));
   }
   .tray-inner {
-    max-inline-size: calc(100dvw - 16px);
-    padding: 6px 8px;
-    gap: 6px;
+    inline-size: 100%;
+    max-inline-size: 100%;
+    justify-content: space-between;
+    padding: 5px 7px;
+    gap: 5px;
     border-radius: 16px;
   }
   /* Show only 2 pigment pans at a time on phone; reveal rest on horizontal swipe */
   .pans-scroller {
-    inline-size: 118px;
-    flex: 0 0 118px;
-    gap: 6px;
-    padding: 2px 4px;
+    inline-size: 106px;
+    flex: 0 0 106px;
+    gap: 4px;
+    padding: 2px 3px;
     scroll-snap-type: x mandatory;
-    scroll-padding-inline: 4px;
+    scroll-padding-inline: 3px;
   }
   .pan-btn {
-    flex: 0 0 52px;
-    inline-size: 52px;
-    min-inline-size: 52px;
+    flex: 0 0 48px;
+    inline-size: 48px;
+    min-inline-size: 48px;
+    padding: 2px;
     scroll-snap-align: start;
   }
   .pan-well {
-    inline-size: 32px;
-    block-size: 26px;
+    inline-size: 30px;
+    block-size: 24px;
+  }
+  .pan-name {
+    max-inline-size: 46px;
+    font-size: 0.58rem;
+  }
+  .mixing-station {
+    flex: 1 1 auto;
+    min-inline-size: 0;
+    justify-content: flex-end;
+    gap: 4px;
   }
   .mix-label,
   .picker-text {
@@ -1287,10 +1351,26 @@ input[type="range"]::-moz-range-thumb {
   }
   .mix-well-btn,
   .picker-well {
-    padding: 4px;
+    min-block-size: 30px;
+    padding: 3px;
+  }
+  .mix-puddle,
+  .picker-swatch {
+    inline-size: 22px;
+    block-size: 22px;
+  }
+  .mix-add-btn {
+    min-block-size: 30px;
+    padding: 4px 7px;
+    font-size: 0.69rem;
+  }
+  .mix-popover-btn {
+    min-block-size: 30px;
+    padding: 4px 6px;
+    font-size: 0.69rem;
   }
   .mixer-drawer {
-    inset-inline: 8px;
+    inset-inline: 6px;
     inline-size: auto;
   }
   .mixer-body {
