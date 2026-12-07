@@ -333,6 +333,187 @@
       });
     });
 
+    const pageSizeSelects = Array.from(document.querySelectorAll('[data-page-size]'));
+    pageSizeSelects.forEach((sel) => {
+      sel.innerHTML = '';
+      for (const sz of Aquarelle.Paper.PAGE_SIZES) {
+        const opt = document.createElement('option');
+        opt.value = sz.id;
+        opt.textContent = sz.label;
+        sel.appendChild(opt);
+      }
+      sel.value = state.pageSizeId;
+      sel.addEventListener('change', () => {
+        callbacks.onSelectPageSize(sel.value);
+        const found = Aquarelle.Paper.PAGE_SIZE_BY_ID[sel.value];
+        if (found) announce(`Page size set to ${found.label}`);
+      });
+    });
+
+    const btnSheets = document.getElementById('btnSheets');
+    const btnBrandHome = document.getElementById('btnBrandHome');
+    const btnStartBlank = document.getElementById('btnStartBlank');
+    const btnResumeStudio = document.getElementById('btnResumeStudio');
+    const menuCategories = document.getElementById('menuCategories');
+    const themeButtons = Array.from(document.querySelectorAll('[data-theme-choice]'));
+    const templateGrid = document.getElementById('templateGrid');
+    const templateCards = new Map();
+    let activeCategory = 'all';
+
+    const themeTransition = document.getElementById('themeTransition');
+    let themeAnimTimer = null;
+
+    function playThemeAnimation(nextMode, sourceBtn) {
+      if (!themeTransition) return;
+      const reduced =
+        window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (reduced) return;
+
+      if (sourceBtn) {
+        const r = sourceBtn.getBoundingClientRect();
+        const tx = (((r.left + r.width * 0.5) / window.innerWidth) * 100).toFixed(1);
+        const ty = (((r.top + r.height * 0.5) / window.innerHeight) * 100).toFixed(1);
+        themeTransition.style.setProperty('--tx', `${tx}%`);
+        themeTransition.style.setProperty('--ty', `${ty}%`);
+      }
+
+      clearTimeout(themeAnimTimer);
+      themeTransition.classList.remove('is-animating', 'to-cute', 'to-normal');
+      // Force reflow so rapid consecutive toggles restart animation cleanly
+      void themeTransition.offsetWidth;
+      themeTransition.classList.add(nextMode === 'cute' ? 'to-cute' : 'to-normal', 'is-animating');
+      themeAnimTimer = setTimeout(() => {
+        themeTransition.classList.remove('is-animating', 'to-cute', 'to-normal');
+      }, 860);
+    }
+
+    function applyTheme(mode, animate = false, sourceBtn = null) {
+      const prev = document.documentElement.dataset.theme || 'normal';
+      const next = mode === 'cute' ? 'cute' : 'normal';
+      if (animate && prev !== next) {
+        playThemeAnimation(next, sourceBtn);
+      }
+      document.documentElement.dataset.theme = next;
+      themeButtons.forEach((btn) => {
+        btn.setAttribute('aria-pressed', btn.dataset.themeChoice === next ? 'true' : 'false');
+      });
+    }
+
+    applyTheme('normal', false);
+    themeButtons.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        applyTheme(btn.dataset.themeChoice, true, btn);
+        announce(`Switched to ${btn.dataset.themeChoice === 'cute' ? 'Cute' : 'Normal'} mode`);
+      });
+    });
+
+    function openMenu(allowResume = true) {
+      btnResumeStudio.hidden = !allowResume;
+      document.body.classList.remove('in-studio');
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    }
+
+    function closeMenu() {
+      document.body.classList.add('in-studio');
+      if (callbacks.onEnterStudio) callbacks.onEnterStudio();
+    }
+
+    function filterTemplates(catId) {
+      activeCategory = catId;
+      for (const [id, card] of templateCards.entries()) {
+        const tpl = Aquarelle.Templates.BY_ID[id];
+        const show = catId === 'all' || tpl.id === 'blank' || tpl.category === catId;
+        card.hidden = !show;
+      }
+      if (menuCategories) {
+        Array.from(menuCategories.querySelectorAll('.cat-btn')).forEach((b) => {
+          b.setAttribute('aria-pressed', b.dataset.category === catId ? 'true' : 'false');
+        });
+      }
+    }
+
+    if (Aquarelle.Templates && menuCategories) {
+      for (const cat of Aquarelle.Templates.CATEGORIES) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'cat-btn';
+        b.dataset.category = cat.id;
+        b.textContent = cat.label;
+        b.setAttribute('aria-pressed', cat.id === activeCategory ? 'true' : 'false');
+        b.addEventListener('click', () => filterTemplates(cat.id));
+        menuCategories.appendChild(b);
+      }
+    }
+
+    if (Aquarelle.Templates && templateGrid) {
+      for (const tpl of Aquarelle.Templates.LIST) {
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.className = 'template-card';
+        card.setAttribute('role', 'listitem');
+        card.dataset.templateId = tpl.id;
+        card.setAttribute('aria-pressed', tpl.id === state.templateId ? 'true' : 'false');
+
+        const thumbWrap = document.createElement('div');
+        thumbWrap.className = 'template-thumb-wrap';
+
+        const thumb = document.createElement('canvas');
+        thumb.className = 'template-thumb';
+        thumb.width = 320;
+        thumb.height = 240;
+        const tctx = thumb.getContext('2d');
+        if (tpl.id === 'blank') {
+          // Delicate paper weave lines on blank card preview
+          tctx.strokeStyle = 'rgba(130, 118, 102, 0.14)';
+          tctx.lineWidth = 1;
+          for (let y = 26; y < 240; y += 28) {
+            tctx.beginPath();
+            tctx.moveTo(22, y);
+            tctx.lineTo(298, y);
+            tctx.stroke();
+          }
+        } else {
+          Aquarelle.Templates.drawTemplate(tctx, tpl.id, 320, 240, '#3a342f');
+        }
+
+        const tag = document.createElement('span');
+        tag.className = 'template-tag';
+        tag.textContent = tpl.tag;
+
+        thumbWrap.append(thumb, tag);
+
+        const meta = document.createElement('div');
+        meta.className = 'template-meta';
+        const name = document.createElement('span');
+        name.className = 'template-name';
+        name.textContent = tpl.name;
+        const sub = document.createElement('span');
+        sub.className = 'template-sub';
+        sub.textContent = tpl.subtitle;
+        meta.append(name, sub);
+
+        card.append(thumbWrap, meta);
+        card.addEventListener('click', () => {
+          callbacks.onSelectTemplate(tpl.id);
+          closeMenu();
+          announce(`Opened ${tpl.name}`);
+        });
+        templateGrid.appendChild(card);
+        templateCards.set(tpl.id, card);
+      }
+    }
+
+    btnSheets.addEventListener('click', () => openMenu(true));
+    if (btnBrandHome) btnBrandHome.addEventListener('click', () => openMenu(true));
+    if (btnStartBlank) {
+      btnStartBlank.addEventListener('click', () => {
+        callbacks.onSelectTemplate('blank');
+        closeMenu();
+        announce('Opened blank watercolor sheet');
+      });
+    }
+    btnResumeStudio.addEventListener('click', () => closeMenu());
+
     const btnUndo = document.getElementById('btnUndo');
     const btnRedo = document.getElementById('btnRedo');
     const btnDry = document.getElementById('btnDry');
@@ -372,6 +553,33 @@
       announce('Artwork exported as PNG');
     });
 
+    let lastToolId = state.toolId;
+
+    function spawnCuteBrushBurst(btn) {
+      if (!btn || document.documentElement.dataset.theme !== 'cute') return;
+      const reduced =
+        window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (reduced) return;
+
+      const r = btn.getBoundingClientRect();
+      if (r.width === 0 && r.height === 0) return;
+
+      const burst = document.createElement('div');
+      burst.className = 'cute-brush-burst';
+      burst.setAttribute('aria-hidden', 'true');
+      burst.style.left = `${r.left + r.width * 0.5}px`;
+      burst.style.top = `${r.top + r.height * 0.5}px`;
+      burst.innerHTML =
+        '<span class="cbb-ring"></span>' +
+        '<svg class="cbb-sp s1" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2 14.3 9.7 22 12l-7.7 2.3L12 22l-2.3-7.7L2 12l7.7-2.3Z"/></svg>' +
+        '<svg class="cbb-sp s2" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2 14.3 9.7 22 12l-7.7 2.3L12 22l-2.3-7.7L2 12l7.7-2.3Z"/></svg>' +
+        '<svg class="cbb-sp s3" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2 14.3 9.7 22 12l-7.7 2.3L12 22l-2.3-7.7L2 12l7.7-2.3Z"/></svg>' +
+        '<svg class="cbb-bf" viewBox="0 0 36 32" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M18 10v14M17 15C10 7 3 9 4 17c1 5 9 4 13 1M19 15c7-8 14-6 13 2-1 5-9 4-13 1" fill="rgba(244,182,206,0.45)"/></svg>';
+
+      document.body.appendChild(burst);
+      setTimeout(() => burst.remove(), 620);
+    }
+
     // ---------------------------------------------------------------------
     // Sync UI Method
     // ---------------------------------------------------------------------
@@ -379,6 +587,10 @@
       // Tools
       for (const [id, btn] of toolButtons.entries()) {
         btn.setAttribute('aria-pressed', id === state.toolId ? 'true' : 'false');
+      }
+      if (state.toolId !== lastToolId) {
+        lastToolId = state.toolId;
+        spawnCuteBrushBurst(toolButtons.get(state.toolId));
       }
 
       const activeTool =
@@ -397,10 +609,18 @@
       document.getElementById('propToolDesc').textContent = activeTool.description;
       document.getElementById('maskModeRow').hidden = state.toolId !== 'mask';
 
-      // Paper preset buttons
+      // Paper preset & page size controls
       paperButtons.forEach((btn) => {
         btn.setAttribute('aria-pressed', btn.dataset.paper === state.paperPreset ? 'true' : 'false');
       });
+      pageSizeSelects.forEach((sel) => {
+        if (sel.value !== state.pageSizeId) {
+          sel.value = state.pageSizeId;
+        }
+      });
+      for (const [id, card] of templateCards.entries()) {
+        card.setAttribute('aria-pressed', id === state.templateId ? 'true' : 'false');
+      }
 
       // Pigment pans & color source
       for (const [id, btn] of panButtons.entries()) {
@@ -504,6 +724,8 @@
       updateRuntimeFlags,
       announce,
       closeOverlaysOnCompact,
+      openMenu,
+      closeMenu,
     };
   }
 

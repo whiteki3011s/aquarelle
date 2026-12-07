@@ -47,6 +47,16 @@
     },
   };
 
+  const PAGE_SIZES = [
+    { id: 'landscape', label: 'Landscape (4:3)', width: 1200, height: 880 },
+    { id: 'portrait', label: 'Portrait (3:4)', width: 880, height: 1200 },
+    { id: 'square', label: 'Square (1:1)', width: 1020, height: 1020 },
+    { id: 'panorama', label: 'Panorama (16:9)', width: 1360, height: 760 },
+    { id: 'postcard', label: 'Postcard (3:2)', width: 1080, height: 720 },
+  ];
+
+  const PAGE_SIZE_BY_ID = Object.fromEntries(PAGE_SIZES.map((s) => [s.id, s]));
+
   function hash2(ix, iy, seed) {
     let n = (ix * 374761393 + iy * 668265263 + seed * 1442695041) | 0;
     n = (n ^ (n >>> 13)) * 1274126177;
@@ -177,6 +187,8 @@
 
   Aquarelle.Paper = {
     PRESETS: PAPER_PRESETS,
+    PAGE_SIZES,
+    PAGE_SIZE_BY_ID,
     generatePaperData,
   };
 })(window);

@@ -218,7 +218,7 @@
       this.accumDist = 0;
 
       // Emit initial dab
-      this._emitDab(normX, normY, normX, normY, p, this.lastAngle, altKey, 1.0);
+      this._emitDab(normX, normY, normX, normY, p, this.lastAngle, altKey, 0.65);
     }
 
     move(normX, normY, pressure, pointerType, altKey) {
@@ -242,14 +242,14 @@
       let prevX = this.lastPt.x;
       let prevY = this.lastPt.y;
       const startP = this.smoothPressure;
+      // Constant per-spacing deposit keeps glaze transparency uniform at any stroke speed
+      const stepDensity = Math.min(1.0, tool.spacing * 2.4);
 
       for (let i = 1; i <= steps; i++) {
         const t = i / steps;
         const ix = this.lastPt.x + dx * t;
         const iy = this.lastPt.y + dy * t;
         const ip = startP + (targetP - startP) * t;
-        // Scale deposit slightly per sub-step so dense spacing stays consistent
-        const stepDensity = Math.min(1.0, 1.15 / Math.sqrt(steps));
         this._emitDab(ix, iy, prevX, prevY, ip, angle, altKey, stepDensity);
         prevX = ix;
         prevY = iy;

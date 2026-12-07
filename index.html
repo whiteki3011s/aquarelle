@@ -1,12 +1,17 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="normal">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Aquarelle — Watercolor Painting Studio</title>
+  <script>
+    try { localStorage.removeItem('aquarelle-theme'); } catch (_) {}
+    document.documentElement.dataset.theme = 'normal';
+  </script>
   <link rel="stylesheet" href="styles.css" />
   <script defer src="src/pigments.js"></script>
   <script defer src="src/paper.js"></script>
+  <script defer src="src/templates.js"></script>
   <script defer src="src/simulation.js"></script>
   <script defer src="src/fallback2d.js"></script>
   <script defer src="src/brushes.js"></script>
@@ -14,18 +19,160 @@
   <script defer src="src/main.js"></script>
 </head>
 <body>
+  <!-- Gallery Loading Screen (dismissed when simulation & paper are ready) -->
+  <div class="loading-screen" id="loadingScreen" role="status" aria-live="polite" aria-busy="true" aria-label="Loading Aquarelle studio">
+    <div class="loader-wash loader-wash-a" aria-hidden="true"></div>
+    <div class="loader-wash loader-wash-b" aria-hidden="true"></div>
+    <div class="loader-center">
+      <div class="loader-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.35">
+          <path d="M12 3.2C8.4 8.2 5.5 11.7 5.5 15.2a6.5 6.5 0 0 0 13 0c0-3.5-2.9-7-6.5-12Z" />
+          <path d="M9.2 15.4a2.8 2.8 0 0 0 2.8 2.8" stroke-linecap="round" />
+        </svg>
+      </div>
+      <div class="loader-title" aria-label="Aquarelle">
+        <span style="--i:0">A</span><span style="--i:1">q</span><span style="--i:2">u</span><span style="--i:3">a</span><span style="--i:4">r</span><span style="--i:5">e</span><span style="--i:6">l</span><span style="--i:7">l</span><span style="--i:8">e</span>
+      </div>
+      <svg class="loader-brush" viewBox="0 0 220 18" fill="none" aria-hidden="true">
+        <path class="loader-stroke" d="M6 11 C 54 4, 118 15, 214 7" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" />
+      </svg>
+      <p class="loader-caption" id="loaderStatus">Preparing cotton paper &amp; pigments…</p>
+    </div>
+  </div>
+
+  <!-- Pretty Theme Switch Transition Curtain -->
+  <div class="theme-transition" id="themeTransition" aria-hidden="true">
+    <div class="tt-wash"></div>
+    <svg class="tt-float tt-f1" viewBox="0 0 36 32" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
+      <path d="M18 10v14M17 15C10 7 3 9 4 17c1 5 9 4 13 1M19 15c7-8 14-6 13 2-1 5-9 4-13 1M17 19c-7 3-9 9-3 10 3 0 4-3 3-8M19 19c7 3 9 9 3 10-3 0-4-3-3-8"/>
+    </svg>
+    <svg class="tt-float tt-f2" viewBox="0 0 36 28" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
+      <path d="M16 12C9 4 3 7 4 13c1 5 8 4 12 1M20 12c7-8 13-5 12 1-1 5-8 4-12 1M16 14l-6 11M20 14l6 11"/>
+      <circle cx="18" cy="13" r="2.6"/>
+    </svg>
+    <svg class="tt-float tt-f3" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2 14.3 9.7 22 12l-7.7 2.3L12 22l-2.3-7.7L2 12l7.7-2.3Z"/></svg>
+    <svg class="tt-float tt-f4" viewBox="0 0 36 32" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
+      <path d="M18 10v14M17 15C10 7 3 9 4 17c1 5 9 4 13 1M19 15c7-8 14-6 13 2-1 5-9 4-13 1"/>
+    </svg>
+    <svg class="tt-float tt-f5" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2 14.3 9.7 22 12l-7.7 2.3L12 22l-2.3-7.7L2 12l7.7-2.3Z"/></svg>
+  </div>
+
+  <div class="cute-sparkles" aria-hidden="true">
+    <svg class="sparkle sp-1" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2 14.3 9.7 22 12l-7.7 2.3L12 22l-2.3-7.7L2 12l7.7-2.3Z"/></svg>
+    <svg class="sparkle sp-2" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2 14.3 9.7 22 12l-7.7 2.3L12 22l-2.3-7.7L2 12l7.7-2.3Z"/></svg>
+    <svg class="sparkle sp-3" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2 14.3 9.7 22 12l-7.7 2.3L12 22l-2.3-7.7L2 12l7.7-2.3Z"/></svg>
+    <svg class="sparkle sp-4" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2 14.3 9.7 22 12l-7.7 2.3L12 22l-2.3-7.7L2 12l7.7-2.3Z"/></svg>
+    <svg class="sparkle sp-5" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2 14.3 9.7 22 12l-7.7 2.3L12 22l-2.3-7.7L2 12l7.7-2.3Z"/></svg>
+    <svg class="sparkle sp-6" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2 14.3 9.7 22 12l-7.7 2.3L12 22l-2.3-7.7L2 12l7.7-2.3Z"/></svg>
+
+    <!-- Fluttering Butterflies & Ribbon Bows in Cute Mode -->
+    <svg class="cute-motif cute-butterfly bf-1" viewBox="0 0 40 36" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round">
+      <path d="M20 11v16"/>
+      <path class="wing-l" d="M18 16C10 6 2 9 4 18c1 5 9 4 14 1M18 20c-7 3-9 9-3 11 3 0 4-3 3-8" fill="rgba(244, 182, 206, 0.35)"/>
+      <path class="wing-r" d="M22 16c8-10 16-7 14 2-1 5-9 4-14 1M22 20c7 3 9 9 3 11-3 0-4-3-3-8" fill="rgba(244, 182, 206, 0.35)"/>
+    </svg>
+    <svg class="cute-motif cute-butterfly bf-2" viewBox="0 0 40 36" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round">
+      <path d="M20 11v16"/>
+      <path class="wing-l" d="M18 16C10 6 2 9 4 18c1 5 9 4 14 1M18 20c-7 3-9 9-3 11 3 0 4-3 3-8" fill="rgba(248, 206, 223, 0.35)"/>
+      <path class="wing-r" d="M22 16c8-10 16-7 14 2-1 5-9 4-14 1M22 20c7 3 9 9 3 11-3 0-4-3-3-8" fill="rgba(248, 206, 223, 0.35)"/>
+    </svg>
+    <svg class="cute-motif cute-bow bw-1" viewBox="0 0 40 32" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round">
+      <path d="M17 13C9 4 2 7 4 14c1 5 8 4 13 1M23 13c8-9 15-6 13 1-1 5-8 4-13 1" fill="rgba(242, 169, 198, 0.28)"/>
+      <path d="M17 16l-6 12M23 16l6 12"/>
+      <circle cx="20" cy="14" r="2.8" fill="rgba(242, 169, 198, 0.5)"/>
+    </svg>
+    <svg class="cute-motif cute-bow bw-2" viewBox="0 0 40 32" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round">
+      <path d="M17 13C9 4 2 7 4 14c1 5 8 4 13 1M23 13c8-9 15-6 13 1-1 5-8 4-13 1" fill="rgba(242, 169, 198, 0.28)"/>
+      <path d="M17 16l-6 12M23 16l6 12"/>
+      <circle cx="20" cy="14" r="2.8" fill="rgba(242, 169, 198, 0.5)"/>
+    </svg>
+  </div>
+
+  <!-- Real Website Landing & Coloring Book Gallery View -->
+  <div class="home-page" id="studioMenu">
+
+    <header class="home-nav">
+      <div class="home-nav-inner">
+        <div class="home-brand">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4">
+              <path d="M12 3.2C8.4 8.2 5.5 11.7 5.5 15.2a6.5 6.5 0 0 0 13 0c0-3.5-2.9-7-6.5-12Z" />
+              <path d="M9.2 15.4a2.8 2.8 0 0 0 2.8 2.8" stroke-linecap="round" />
+            </svg>
+          </span>
+          <span class="brand-title">Aquarelle</span>
+        </div>
+
+        <nav class="home-cats" id="menuCategories" aria-label="Sheet categories">
+          <!-- Populated dynamically from Aquarelle.Templates.CATEGORIES -->
+        </nav>
+
+        <div class="home-nav-actions">
+          <div class="segmented theme-switch" id="themeSwitch" role="group" aria-label="Studio appearance mode">
+            <button type="button" class="seg-btn" data-theme-choice="normal" aria-pressed="true">Normal</button>
+            <button type="button" class="seg-btn" data-theme-choice="cute" aria-pressed="false">Cute &#10022;</button>
+          </div>
+          <button type="button" class="pill-btn" id="btnResumeStudio" hidden>
+            <span>Resume</span>
+          </button>
+          <button type="button" class="pill-btn accent-btn" id="btnStartBlank">
+            <span>Blank Canvas</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="home-main">
+      <section class="home-hero" aria-labelledby="menuHeading">
+        <div class="hero-kicker-row">
+          <span class="menu-kicker">Watercolor Studio &amp; Coloring Book</span>
+          <span class="cute-badge" aria-hidden="true">
+            <svg viewBox="0 0 28 22" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round">
+              <path d="M12 9C7 3 2 5 3 10c1 3 6 3 9 1M16 9c5-6 10-4 9 1-1 3-6 3-9 1M12 11l-4 8M16 11l4 8"/>
+              <circle cx="14" cy="10" r="2"/>
+            </svg>
+            <span>Bows, Butterflies &amp; Blush</span>
+          </span>
+        </div>
+        <h1 class="home-headline" id="menuHeading">Paint with real watercolor on cotton paper.</h1>
+        <p class="home-lead">Subtractive pigment mixing, wet-on-wet blooms, granulation, and archival ink coloring pages — choose a blank sheet or pick an illustration below.</p>
+
+        <div class="home-controls">
+          <div class="menu-opt-group">
+            <span class="menu-opt-label">Paper Grain</span>
+            <div class="segmented" role="group" aria-label="Paper grain (home)">
+              <button type="button" class="seg-btn" data-paper="hot-press" aria-pressed="false">Hot-Press</button>
+              <button type="button" class="seg-btn" data-paper="cold-press" aria-pressed="true">Cold-Press</button>
+              <button type="button" class="seg-btn" data-paper="rough" aria-pressed="false">Rough</button>
+            </div>
+          </div>
+          <label class="menu-opt-group">
+            <span class="menu-opt-label">Page Size</span>
+            <select class="page-size-select menu-select" data-page-size aria-label="Page size (home)"></select>
+          </label>
+        </div>
+      </section>
+
+      <section class="home-gallery" aria-label="Sheets and coloring book pages">
+        <div class="template-grid" id="templateGrid" role="list">
+          <!-- Populated dynamically from Aquarelle.Templates.LIST -->
+        </div>
+      </section>
+    </main>
+  </div>
+
   <div class="studio" id="studioRoot">
     <!-- Top Gallery Header -->
     <header class="topbar" aria-label="Studio controls">
-      <div class="topbar-brand">
+      <button type="button" class="topbar-brand brand-btn" id="btnBrandHome" title="Back to Aquarelle sheets gallery">
         <span class="brand-mark" aria-hidden="true">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4">
             <path d="M12 3.2C8.4 8.2 5.5 11.7 5.5 15.2a6.5 6.5 0 0 0 13 0c0-3.5-2.9-7-6.5-12Z" />
             <path d="M9.2 15.4a2.8 2.8 0 0 0 2.8 2.8" stroke-linecap="round" />
           </svg>
         </span>
-        <h1 class="brand-title">Aquarelle</h1>
-      </div>
+        <span class="brand-title">Aquarelle</span>
+      </button>
 
       <div class="topbar-center">
         <div class="segmented" role="group" aria-label="Paper grain">
@@ -33,9 +180,26 @@
           <button type="button" class="seg-btn" data-paper="cold-press" aria-pressed="true" title="Classic medium cotton tooth">Cold-Press</button>
           <button type="button" class="seg-btn" data-paper="rough" aria-pressed="false" title="Deep grain & dramatic dry brush">Rough</button>
         </div>
+        <span role="separator" aria-orientation="vertical" class="tb-sep"></span>
+        <label class="page-size-wrap" title="Page size &amp; orientation">
+          <span class="sr-only">Page size</span>
+          <select class="page-size-select" data-page-size aria-label="Page size"></select>
+        </label>
       </div>
 
       <div class="topbar-actions" role="toolbar" focusgroup="toolbar wrap" aria-label="Canvas actions" aria-controls="paintCanvas">
+        <div role="group" aria-label="Sheets" class="action-group">
+          <button type="button" class="pill-btn" id="btnSheets" title="Choose blank sheet or coloring book page">
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H19v16.5H6.5A2.5 2.5 0 0 0 4 22V5.5Z" />
+              <path d="M8 7h7M8 11h5" />
+            </svg>
+            <span class="hide-xs">Sheets</span>
+          </button>
+        </div>
+
+        <span role="separator" aria-orientation="vertical" class="tb-sep"></span>
+
         <div role="group" aria-label="History" class="action-group">
           <button type="button" class="icon-btn" id="btnUndo" aria-label="Undo" title="Undo (Ctrl/Cmd+Z)" aria-disabled="true">
             <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
@@ -168,13 +332,17 @@
           </label>
         </div>
 
-        <div class="mobile-paper-row" aria-label="Paper grain">
+        <div class="mobile-paper-row" aria-label="Paper settings">
           <span class="mobile-paper-label">Paper Grain</span>
           <div class="segmented" role="group" aria-label="Paper grain (mobile)">
             <button type="button" class="seg-btn" data-paper="hot-press" aria-pressed="false">Hot-Press</button>
             <button type="button" class="seg-btn" data-paper="cold-press" aria-pressed="true">Cold-Press</button>
             <button type="button" class="seg-btn" data-paper="rough" aria-pressed="false">Rough</button>
           </div>
+          <label class="mobile-size-field">
+            <span class="mobile-paper-label">Page Size</span>
+            <select class="page-size-select" data-page-size aria-label="Page size (mobile)"></select>
+          </label>
         </div>
 
         <div class="sliders-stack">

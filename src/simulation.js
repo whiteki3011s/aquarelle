@@ -499,6 +499,7 @@
   uniform sampler2D uWetS;
   uniform sampler2D uState;
   uniform sampler2D uPaper;
+  uniform sampler2D uInk;
 
   uniform vec2 uPaperTile;
   uniform float uEvapRate;
@@ -617,6 +618,7 @@
   uniform sampler2D uWetS;
   uniform sampler2D uState;
   uniform sampler2D uPaper;
+  uniform sampler2D uInk;
 
   uniform vec2 uPaperTile;
   uniform float uPaperRelief;
@@ -653,7 +655,7 @@
   vec3 spectralToLinearRGB(vec4 R) {
     return vec3(
       0.04 * R[0] + 0.28 * R[2] + 0.68 * R[3],
-      0.02 * R[0] + 0.72 * R[1] + 0.26 * R[2],
+      0.02 * R[0] + 0.76 * R[1] + 0.22 * R[2],
       0.90 * R[0] + 0.10 * R[1]
     );
   }
@@ -684,10 +686,9 @@
     // Warm natural cotton-rag spectral reflectance
     vec4 paperRg = clamp(vec4(0.958, 0.968, 0.974, 0.980) * light, 0.80, 0.995);
 
-    // Combine dry + wet layers through Kubelka-Munk transparent glazing
-    vec4 totalK = dryK + wetK;
-    vec4 totalS = dryS + wetS;
-    vec4 R = kmReflectance(totalK, totalS, paperRg);
+    // Two-layer Kubelka-Munk transparent glazing: dry pigment over paper, then wet over dry
+    vec4 dryR = kmReflectance(dryK, dryS, paperRg);
+    vec4 R = kmReflectance(wetK, wetS, dryR);
     vec3 lin = spectralToLinearRGB(R);
 
     // Watercolor dries lighter: wet puddles trap internal light & look ~14% richer
@@ -707,6 +708,12 @@
     if (uShowMask > 0.5 && mask > 0.04) {
       vec3 maskTint = vec3(0.86, 0.90, 0.80);
       lin = mix(lin, maskTint, clamp(mask * 0.55, 0.0, 0.55));
+    }
+
+    // Waterproof archival ink coloring-book lines remain crisp under glazes
+    float inkA = texture(uInk, vUv).a;
+    if (inkA > 0.005) {
+      lin *= mix(vec3(1.0), vec3(0.18, 0.16, 0.15), clamp(inkA * 0.92, 0.0, 0.92));
     }
 
     vec3 srgb = linearToSrgb(lin);
@@ -809,6 +816,17 @@
       this._initBuffers();
 
       this.paperPreset = 'cold-press';
+      this.templateId = 'blank';
+      this.inkTex = createTexture(
+        gl,
+        2,
+        2,
+        gl.RGBA8,
+        gl.RGBA,
+        gl.UNSIGNED_BYTE,
+        new Uint8Array(16),
+        false
+      );
       this.setPaperPreset('cold-press');
 
       // Simulation activity tracking
@@ -977,6 +995,43 @@
       this.render();
     }
 
+    setTemplate(templateId) {
+      const gl = this.gl;
+      this.templateId = templateId || 'blank';
+      gl.bindTexture(gl.TEXTURE_2D, this.inkTex);
+      if (this.templateId === 'blank' || !Aquarelle.Templates) {
+        gl.texImage2D(
+          gl.TEXTURE_2D,
+          0,
+          gl.RGBA8,
+          2,
+          2,
+          0,
+          gl.RGBA,
+          gl.UNSIGNED_BYTE,
+          new Uint8Array(16)
+        );
+      } else {
+        const inkCanvas = Aquarelle.Templates.createInkCanvas(
+          this.templateId,
+          this.width,
+          this.height
+        );
+        gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+        gl.texImage2D(
+          gl.TEXTURE_2D,
+          0,
+          gl.RGBA8,
+          gl.RGBA,
+          gl.UNSIGNED_BYTE,
+          inkCanvas
+        );
+        gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+      }
+      gl.bindTexture(gl.TEXTURE_2D, null);
+      this.render(true);
+    }
+
     _paperTileVec() {
       return [this.width / 440, this.height / 440];
     }
@@ -1006,6 +1061,43 @@
       this.wetFramesRemaining = 0;
       this.hasMask = false;
       this.render();
+    }
+
+    setTemplate(templateId) {
+      const gl = this.gl;
+      this.templateId = templateId || 'blank';
+      gl.bindTexture(gl.TEXTURE_2D, this.inkTex);
+      if (this.templateId === 'blank' || !Aquarelle.Templates) {
+        gl.texImage2D(
+          gl.TEXTURE_2D,
+          0,
+          gl.RGBA8,
+          2,
+          2,
+          0,
+          gl.RGBA,
+          gl.UNSIGNED_BYTE,
+          new Uint8Array(16)
+        );
+      } else {
+        const inkCanvas = Aquarelle.Templates.createInkCanvas(
+          this.templateId,
+          this.width,
+          this.height
+        );
+        gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+        gl.texImage2D(
+          gl.TEXTURE_2D,
+          0,
+          gl.RGBA8,
+          gl.RGBA,
+          gl.UNSIGNED_BYTE,
+          inkCanvas
+        );
+        gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+      }
+      gl.bindTexture(gl.TEXTURE_2D, null);
+      this.render(true);
     }
 
     /**
@@ -1101,6 +1193,43 @@
       this.render();
     }
 
+    setTemplate(templateId) {
+      const gl = this.gl;
+      this.templateId = templateId || 'blank';
+      gl.bindTexture(gl.TEXTURE_2D, this.inkTex);
+      if (this.templateId === 'blank' || !Aquarelle.Templates) {
+        gl.texImage2D(
+          gl.TEXTURE_2D,
+          0,
+          gl.RGBA8,
+          2,
+          2,
+          0,
+          gl.RGBA,
+          gl.UNSIGNED_BYTE,
+          new Uint8Array(16)
+        );
+      } else {
+        const inkCanvas = Aquarelle.Templates.createInkCanvas(
+          this.templateId,
+          this.width,
+          this.height
+        );
+        gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+        gl.texImage2D(
+          gl.TEXTURE_2D,
+          0,
+          gl.RGBA8,
+          gl.RGBA,
+          gl.UNSIGNED_BYTE,
+          inkCanvas
+        );
+        gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+      }
+      gl.bindTexture(gl.TEXTURE_2D, null);
+      this.render(true);
+    }
+
     /**
      * Advance wet fluid simulation by one substep.
      * Returns true if simulation is still active.
@@ -1192,6 +1321,43 @@
       this.render();
     }
 
+    setTemplate(templateId) {
+      const gl = this.gl;
+      this.templateId = templateId || 'blank';
+      gl.bindTexture(gl.TEXTURE_2D, this.inkTex);
+      if (this.templateId === 'blank' || !Aquarelle.Templates) {
+        gl.texImage2D(
+          gl.TEXTURE_2D,
+          0,
+          gl.RGBA8,
+          2,
+          2,
+          0,
+          gl.RGBA,
+          gl.UNSIGNED_BYTE,
+          new Uint8Array(16)
+        );
+      } else {
+        const inkCanvas = Aquarelle.Templates.createInkCanvas(
+          this.templateId,
+          this.width,
+          this.height
+        );
+        gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+        gl.texImage2D(
+          gl.TEXTURE_2D,
+          0,
+          gl.RGBA8,
+          gl.RGBA,
+          gl.UNSIGNED_BYTE,
+          inkCanvas
+        );
+        gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+      }
+      gl.bindTexture(gl.TEXTURE_2D, null);
+      this.render(true);
+    }
+
     render(showMask = true) {
       const gl = this.gl;
       const p = this.programs.composite;
@@ -1205,6 +1371,7 @@
       this._bindTex(3, p, 'uWetS', this.layersA.wetS);
       this._bindTex(4, p, 'uState', this.layersA.state);
       this._bindTex(5, p, 'uPaper', this.paperTex);
+      this._bindTex(6, p, 'uInk', this.inkTex);
 
       const tile = this._paperTileVec();
       gl.uniform1f(gl.getUniformLocation(p, 'uKScale'), this.kScale);
@@ -1316,6 +1483,55 @@
       const url = this.canvas.toDataURL('image/png');
       this.render(true);
       return url;
+    }
+
+    resize(newWidth, newHeight) {
+      if (newWidth === this.width && newHeight === this.height) return;
+      const gl = this.gl;
+      const oldW = this.width;
+      const oldH = this.height;
+      const oldA = this.layersA;
+      const oldB = this.layersB;
+      const oldTmp = this.tmpWet;
+
+      while (this.undoStack.length) this._disposeLayerSet(this.undoStack.pop().layers);
+      while (this.redoStack.length) this._disposeLayerSet(this.redoStack.pop().layers);
+
+      this.width = newWidth;
+      this.height = newHeight;
+      this.canvas.width = newWidth;
+      this.canvas.height = newHeight;
+
+      this.layersA = this._makeLayerSet();
+      this.layersB = this._makeLayerSet();
+      this.tmpWet = {
+        wetK: createTexture(gl, newWidth, newHeight, this.internalFormat, gl.RGBA, this.texType),
+        wetS: createTexture(gl, newWidth, newHeight, this.internalFormat, gl.RGBA, this.texType),
+        state: createTexture(gl, newWidth, newHeight, this.internalFormat, gl.RGBA, this.texType),
+      };
+      this.clearAll(false);
+
+      // Preserve existing centered artwork without distortion
+      const copyW = Math.min(oldW, newWidth);
+      const copyH = Math.min(oldH, newHeight);
+      const srcX = Math.floor((oldW - copyW) * 0.5);
+      const srcY = Math.floor((oldH - copyH) * 0.5);
+      const dstX = Math.floor((newWidth - copyW) * 0.5);
+      const dstY = Math.floor((newHeight - copyH) * 0.5);
+
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.copyFbo);
+      for (const key of ['wetK', 'wetS', 'state', 'dryK', 'dryS']) {
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, oldA[key], 0);
+        gl.bindTexture(gl.TEXTURE_2D, this.layersA[key]);
+        gl.copyTexSubImage2D(gl.TEXTURE_2D, 0, dstX, dstY, srcX, srcY, copyW, copyH);
+      }
+      gl.bindTexture(gl.TEXTURE_2D, null);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+
+      this._disposeLayerSet(oldA);
+      this._disposeLayerSet(oldB);
+      this._disposeLayerSet(oldTmp);
+      this.setTemplate(this.templateId);
     }
   }
 

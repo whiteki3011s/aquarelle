@@ -17,18 +17,20 @@
     const stage = document.getElementById('canvasStage');
     const paperTransform = document.getElementById('paperTransform');
     const brushCursor = document.getElementById('brushCursor');
+    const loadingScreen = document.getElementById('loadingScreen');
+    const loaderStatus = document.getElementById('loaderStatus');
 
-    const SIM_WIDTH = 1200;
-    const SIM_HEIGHT = 880;
+    const Paper = Aquarelle.Paper;
+    const defaultPage = Paper.PAGE_SIZE_BY_ID['landscape'];
 
     let sim;
     let isWebGL = false;
     try {
-      sim = new Aquarelle.WebGLSimulation(canvas, SIM_WIDTH, SIM_HEIGHT);
+      sim = new Aquarelle.WebGLSimulation(canvas, defaultPage.width, defaultPage.height);
       isWebGL = true;
     } catch (err) {
       console.warn('WebGL2 simulation unavailable, falling back to Canvas 2D:', err);
-      sim = new Aquarelle.Canvas2DSimulation(canvas, SIM_WIDTH, SIM_HEIGHT);
+      sim = new Aquarelle.Canvas2DSimulation(canvas, defaultPage.width, defaultPage.height);
       isWebGL = false;
     }
 
@@ -36,6 +38,8 @@
     const state = {
       toolId: 'round',
       paperPreset: 'cold-press',
+      pageSizeId: defaultPage.id,
+      templateId: 'blank',
       size: 32,
       water: 0.55,
       load: 0.68,
@@ -82,6 +86,18 @@
       stage.classList.toggle('is-panning', state.toolId === 'pan' || state.spacePanning);
     }
 
+    function fitCanvasToStage() {
+      const cs = getComputedStyle(stage);
+      const padX = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0);
+      const padY = (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0);
+      const margin = window.innerWidth <= 680 ? 8 : 28;
+      const availW = Math.max(120, stage.clientWidth - padX - margin);
+      const availH = Math.max(120, stage.clientHeight - padY - margin);
+      const scale = Math.min(availW / sim.width, availH / sim.height);
+      canvas.style.width = `${Math.floor(sim.width * scale)}px`;
+      canvas.style.height = `${Math.floor(sim.height * scale)}px`;
+    }
+
     const ui = Aquarelle.UI.createUI(state, {
       onSelectTool(id) {
         state.toolId = id;
@@ -92,6 +108,37 @@
         state.paperPreset = presetId;
         sim.setPaperPreset(presetId);
         ui.sync();
+      },
+      onSelectPageSize(sizeId) {
+        const sz = Paper.PAGE_SIZE_BY_ID[sizeId];
+        if (!sz) return;
+        state.pageSizeId = sz.id;
+        sim.resize(sz.width, sz.height);
+        state.zoom = 1;
+        state.panX = 0;
+        state.panY = 0;
+        fitCanvasToStage();
+        applyTransform();
+        ui.sync();
+        syncRuntime();
+      },
+      onSelectTemplate(templateId) {
+        state.templateId = templateId;
+        sim.clearAll(false);
+        sim.setTemplate(templateId);
+        state.zoom = 1;
+        state.panX = 0;
+        state.panY = 0;
+        fitCanvasToStage();
+        applyTransform();
+        ui.sync();
+        syncRuntime();
+      },
+      onEnterStudio() {
+        requestAnimationFrame(() => {
+          fitCanvasToStage();
+          sim.render(true);
+        });
       },
       onSelectPigment(pigId) {
         state.activePigmentId = pigId;
@@ -290,7 +337,7 @@
         return;
       }
       const rect = canvas.getBoundingClientRect();
-      const displayScale = rect.height / SIM_HEIGHT;
+      const displayScale = rect.height / sim.height;
       const dia = Math.max(6, state.size * tool.sizeScale * displayScale);
       brushCursor.style.width = `${dia}px`;
       brushCursor.style.height = `${dia}px`;
@@ -490,7 +537,15 @@
     }
     shortcutMap['h'] = 'pan';
 
+    const resumeBtnEl = document.getElementById('btnResumeStudio');
+
     window.addEventListener('keydown', (e) => {
+      if (!document.body.classList.contains('in-studio')) {
+        if (e.key === 'Escape' && resumeBtnEl && !resumeBtnEl.hidden) {
+          ui.closeMenu();
+        }
+        return;
+      }
       if (e.target.tagName === 'INPUT' && e.target.type !== 'range') return;
 
       const mod = e.metaKey || e.ctrlKey;
@@ -580,8 +635,26 @@
       requestAnimationFrame(tick);
     }
 
+    window.addEventListener('resize', fitCanvasToStage);
+    fitCanvasToStage();
     sim.render(true);
     requestAnimationFrame(tick);
+
+    // Reveal studio once shaders, paper texture, and title animation are ready
+    const reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const minRevealMs = reducedMotion ? 120 : 1200;
+    const fontsReady = document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve();
+    Promise.all([
+      fontsReady,
+      new Promise((resolve) => setTimeout(resolve, minRevealMs)),
+    ]).then(() => {
+      if (loaderStatus) loaderStatus.textContent = 'Ready';
+      if (loadingScreen) {
+        loadingScreen.classList.add('is-ready');
+        loadingScreen.setAttribute('aria-busy', 'false');
+      }
+      fitCanvasToStage();
+    });
   }
 
   if (document.readyState === 'loading') {

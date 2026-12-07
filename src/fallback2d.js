@@ -50,6 +50,8 @@
       this.imgData = this.offCtx.createImageData(this.simW, this.simH);
 
       this.paperPreset = 'cold-press';
+      this.templateId = 'blank';
+      this.inkCanvas = null;
       this.setPaperPreset('cold-press');
 
       this.wetFramesRemaining = 0;
@@ -65,6 +67,20 @@
       this.paperData = Aquarelle.Paper.generatePaperData(presetId, 512);
       this.paperMeta = this.paperData.preset;
       this.render();
+    }
+
+    setTemplate(templateId) {
+      this.templateId = templateId || 'blank';
+      if (this.templateId === 'blank' || !Aquarelle.Templates) {
+        this.inkCanvas = null;
+      } else {
+        this.inkCanvas = Aquarelle.Templates.createInkCanvas(
+          this.templateId,
+          this.width,
+          this.height
+        );
+      }
+      this.render(true);
     }
 
     _samplePaper(x, y) {
@@ -357,10 +373,15 @@
           ];
 
           for (let c = 0; c < 4; c++) {
-            K[c] = this.dryK[b4 + c] + this.wetK[b4 + c];
-            S[c] = this.dryS[b4 + c] + this.wetS[b4 + c];
+            K[c] = this.dryK[b4 + c];
+            S[c] = this.dryS[b4 + c];
           }
-          const R = kmReflectance(K, S, rg);
+          const dryR = kmReflectance(K, S, rg);
+          for (let c = 0; c < 4; c++) {
+            K[c] = this.wetK[b4 + c];
+            S[c] = this.wetS[b4 + c];
+          }
+          const R = kmReflectance(K, S, dryR);
           const lin = spectralToLinearRGB(R);
           const wetDark = this.wetness[idx] > 0.02 ? 1 - Math.min(0.14, this.wetness[idx] * 0.25) : 1;
 
@@ -386,6 +407,14 @@
       this.ctx.imageSmoothingEnabled = true;
       this.ctx.imageSmoothingQuality = 'high';
       this.ctx.drawImage(this.offscreen, 0, 0, this.width, this.height);
+
+      if (this.inkCanvas) {
+        this.ctx.save();
+        this.ctx.globalCompositeOperation = 'multiply';
+        this.ctx.globalAlpha = 0.9;
+        this.ctx.drawImage(this.inkCanvas, 0, 0, this.width, this.height);
+        this.ctx.restore();
+      }
     }
 
     _snapshot() {
@@ -446,6 +475,75 @@
       const url = this.canvas.toDataURL('image/png');
       this.render(true);
       return url;
+    }
+
+    resize(newWidth, newHeight) {
+      if (newWidth === this.width && newHeight === this.height) return;
+      const oldW = this.simW;
+      const oldH = this.simH;
+      const oldData = {
+        wetK: this.wetK,
+        wetS: this.wetS,
+        dryK: this.dryK,
+        dryS: this.dryS,
+        wetness: this.wetness,
+        mask: this.mask,
+        salt: this.salt,
+        gran: this.gran,
+      };
+
+      this.width = newWidth;
+      this.height = newHeight;
+      this.canvas.width = newWidth;
+      this.canvas.height = newHeight;
+      this.simW = Math.round(newWidth * 0.5);
+      this.simH = Math.round(newHeight * 0.5);
+      const count = this.simW * this.simH;
+
+      this.wetK = new Float32Array(count * 4);
+      this.wetS = new Float32Array(count * 4);
+      this.dryK = new Float32Array(count * 4);
+      this.dryS = new Float32Array(count * 4);
+      this.wetness = new Float32Array(count);
+      this.mask = new Float32Array(count);
+      this.salt = new Float32Array(count);
+      this.gran = new Float32Array(count);
+
+      this._tmpWetK = new Float32Array(count * 4);
+      this._tmpWetS = new Float32Array(count * 4);
+      this._tmpWetness = new Float32Array(count);
+
+      this.offscreen.width = this.simW;
+      this.offscreen.height = this.simH;
+      this.imgData = this.offCtx.createImageData(this.simW, this.simH);
+
+      const copyW = Math.min(oldW, this.simW);
+      const copyH = Math.min(oldH, this.simH);
+      const srcX0 = Math.floor((oldW - copyW) * 0.5);
+      const srcY0 = Math.floor((oldH - copyH) * 0.5);
+      const dstX0 = Math.floor((this.simW - copyW) * 0.5);
+      const dstY0 = Math.floor((this.simH - copyH) * 0.5);
+
+      for (let y = 0; y < copyH; y++) {
+        for (let x = 0; x < copyW; x++) {
+          const si = (srcY0 + y) * oldW + (srcX0 + x);
+          const di = (dstY0 + y) * this.simW + (dstX0 + x);
+          this.wetness[di] = oldData.wetness[si];
+          this.mask[di] = oldData.mask[si];
+          this.salt[di] = oldData.salt[si];
+          this.gran[di] = oldData.gran[si];
+          for (let c = 0; c < 4; c++) {
+            this.wetK[di * 4 + c] = oldData.wetK[si * 4 + c];
+            this.wetS[di * 4 + c] = oldData.wetS[si * 4 + c];
+            this.dryK[di * 4 + c] = oldData.dryK[si * 4 + c];
+            this.dryS[di * 4 + c] = oldData.dryS[si * 4 + c];
+          }
+        }
+      }
+
+      this.undoStack.length = 0;
+      this.redoStack.length = 0;
+      this.setTemplate(this.templateId);
     }
   }
 
