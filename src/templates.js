@@ -70,6 +70,20 @@
       category: 'nature',
     },
     {
+      id: 'tulips',
+      name: 'Spring Tulips',
+      subtitle: 'Cupped blooms, buds & leaves',
+      tag: 'Nature',
+      category: 'nature',
+    },
+    {
+      id: 'lilies',
+      name: 'Botanical Lilies',
+      subtitle: 'Trumpet petals, stamens & buds',
+      tag: 'Nature',
+      category: 'nature',
+    },
+    {
       id: 'mushrooms',
       name: 'Cottage Toadstools',
       subtitle: 'Forest mushrooms & butterfly',
@@ -576,6 +590,389 @@
     drawHeart(ctx, 500, 168, 26);
     drawStar(ctx, 258, 286, 20, 7);
     drawStar(ctx, 748, 294, 22, 8);
+  }
+
+  function drawTulipHead(ctx, cx, cy, scale, angle) {
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(angle);
+    ctx.scale(scale, scale);
+
+    // Front-center cupped petal
+    ctx.lineWidth = 3.8;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.bezierCurveTo(-46, -28, -48, -134, 0, -172);
+    ctx.bezierCurveTo(48, -134, 46, -28, 0, 0);
+    ctx.stroke();
+
+    // Left outer cupped petal (meets front-center petal at (-22.9, -142.2))
+    ctx.beginPath();
+    ctx.moveTo(-3, -2);
+    ctx.bezierCurveTo(-76, -18, -84, -116, -38, -162);
+    ctx.quadraticCurveTo(-28, -155, -22.9, -142.2);
+    ctx.stroke();
+
+    // Right outer cupped petal (meets front-center petal at (22.9, -142.2))
+    ctx.beginPath();
+    ctx.moveTo(3, -2);
+    ctx.bezierCurveTo(76, -18, 84, -116, 38, -162);
+    ctx.quadraticCurveTo(28, -155, 22.9, -142.2);
+    ctx.stroke();
+
+    // Back petal peaks nestled in upper clefts
+    ctx.lineWidth = 3.2;
+    ctx.beginPath();
+    ctx.moveTo(-36, -159);
+    ctx.quadraticCurveTo(-24, -179, -15.1, -155.6);
+    ctx.moveTo(36, -159);
+    ctx.quadraticCurveTo(24, -179, 15.1, -155.6);
+    ctx.stroke();
+
+    // Subtle botanical petal contour veins
+    ctx.lineWidth = 2.3;
+    ctx.beginPath();
+    ctx.moveTo(0, -18);
+    ctx.quadraticCurveTo(0, -82, 0, -134);
+    ctx.moveTo(-14, -18);
+    ctx.quadraticCurveTo(-48, -68, -40, -124);
+    ctx.moveTo(14, -18);
+    ctx.quadraticCurveTo(48, -68, 40, -124);
+    ctx.stroke();
+
+    ctx.restore();
+  }
+
+  function drawTulipBud(ctx, cx, cy, scale, angle) {
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(angle);
+    ctx.scale(scale, scale);
+
+    ctx.lineWidth = 3.6;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.bezierCurveTo(-36, -18, -36, -96, -2, -134);
+    ctx.bezierCurveTo(28, -96, 26, -18, 0, 0);
+    ctx.stroke();
+
+    // Overlapping outer bud petal edge
+    ctx.beginPath();
+    ctx.moveTo(3, -4);
+    ctx.bezierCurveTo(38, -24, 42, -92, 10, -124);
+    ctx.quadraticCurveTo(7, -116, 5, -106);
+    ctx.stroke();
+
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(-2, -16);
+    ctx.quadraticCurveTo(-6, -68, -2, -104);
+    ctx.stroke();
+
+    ctx.restore();
+  }
+
+  function drawTulips(ctx) {
+    // Graceful stems curving down into leaf cluster
+    ctx.lineWidth = 4.2;
+    ctx.beginPath();
+    // Center tall stem
+    ctx.moveTo(500, 322);
+    ctx.quadraticCurveTo(486, 595, 502, 870);
+    // Left tulip stem
+    ctx.moveTo(290, 392);
+    ctx.bezierCurveTo(328, 542, 412, 692, 464, 870);
+    // Right tulip stem
+    ctx.moveTo(700, 376);
+    ctx.bezierCurveTo(664, 530, 580, 686, 540, 870);
+    // Lower-right bud stem
+    ctx.moveTo(786, 546);
+    ctx.bezierCurveTo(738, 650, 640, 754, 574, 870);
+    ctx.stroke();
+
+    // Sweeping broad tulip leaves framing the stems
+    ctx.lineWidth = 3.8;
+    // Far-left tall arching leaf (broad S-curved belly)
+    ctx.beginPath();
+    ctx.moveTo(426, 870);
+    ctx.bezierCurveTo(265, 768, 178, 610, 176, 462);
+    ctx.bezierCurveTo(254, 540, 344, 684, 456, 870);
+    ctx.stroke();
+    ctx.lineWidth = 2.3;
+    ctx.beginPath();
+    ctx.moveTo(438, 860);
+    ctx.bezierCurveTo(312, 738, 224, 598, 188, 488);
+    ctx.stroke();
+
+    // Inner-left folded upright leaf
+    ctx.lineWidth = 3.8;
+    ctx.beginPath();
+    ctx.moveTo(468, 870);
+    ctx.bezierCurveTo(400, 750, 368, 622, 386, 504);
+    ctx.bezierCurveTo(436, 598, 468, 728, 492, 870);
+    ctx.stroke();
+
+    // Inner-right folded upright leaf
+    ctx.beginPath();
+    ctx.moveTo(516, 870);
+    ctx.bezierCurveTo(536, 740, 572, 620, 614, 518);
+    ctx.bezierCurveTo(618, 646, 584, 760, 548, 870);
+    ctx.stroke();
+
+    // Far-right broad arching leaf (sweeping outward & curling)
+    ctx.beginPath();
+    ctx.moveTo(580, 870);
+    ctx.bezierCurveTo(682, 795, 774, 720, 858, 612);
+    ctx.bezierCurveTo(824, 718, 725, 808, 614, 870);
+    ctx.stroke();
+    ctx.lineWidth = 2.3;
+    ctx.beginPath();
+    ctx.moveTo(596, 864);
+    ctx.bezierCurveTo(698, 794, 784, 724, 844, 632);
+    ctx.stroke();
+
+    // Soft mossy earth base curve
+    ctx.lineWidth = 3.4;
+    ctx.beginPath();
+    ctx.moveTo(325, 874);
+    ctx.quadraticCurveTo(505, 852, 685, 874);
+    ctx.stroke();
+
+    // Tulip blooms & bud
+    drawTulipHead(ctx, 500, 326, 1.18, -0.04);
+    drawTulipHead(ctx, 290, 394, 1.0, -0.26);
+    drawTulipHead(ctx, 700, 378, 1.02, 0.22);
+    drawTulipBud(ctx, 786, 548, 0.88, 0.36);
+  }
+
+  function drawFrontLily(ctx, cx, cy, scale, rot) {
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(rot);
+    ctx.scale(scale, scale);
+
+    // 3 outer back petals peeking cleanly between the 3 inner front petals
+    ctx.lineWidth = 3.8;
+    for (let i = 0; i < 3; i++) {
+      const a = (i * Math.PI * 2) / 3 - Math.PI / 3;
+      ctx.save();
+      ctx.rotate(a);
+      ctx.beginPath();
+      ctx.moveTo(-48.6, -65.0);
+      ctx.bezierCurveTo(-52, -118, -22, -152, 0, -172);
+      ctx.bezierCurveTo(22, -152, 52, -118, 48.6, -65.0);
+      ctx.stroke();
+
+      // Midrib crease & delicate lily speckles
+      ctx.lineWidth = 2.1;
+      ctx.beginPath();
+      ctx.moveTo(0, -70);
+      ctx.quadraticCurveTo(0, -118, 0, -150);
+      ctx.stroke();
+      for (const [fx, fy] of [[-12, -78], [12, -84]]) {
+        ctx.beginPath();
+        ctx.arc(fx, fy, 1.8, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.lineWidth = 3.8;
+      ctx.restore();
+    }
+
+    // 3 inner front petals
+    for (let i = 0; i < 3; i++) {
+      const a = (i * Math.PI * 2) / 3;
+      ctx.save();
+      ctx.rotate(a);
+      ctx.beginPath();
+      ctx.moveTo(0, -16);
+      ctx.bezierCurveTo(-46, -52, -42, -130, 0, -176);
+      ctx.bezierCurveTo(42, -130, 46, -52, 0, -16);
+      ctx.stroke();
+
+      // Midrib crease & delicate speckles
+      ctx.lineWidth = 2.1;
+      ctx.beginPath();
+      ctx.moveTo(0, -30);
+      ctx.quadraticCurveTo(0, -96, 0, -152);
+      ctx.stroke();
+      for (const [fx, fy] of [[-12, -58], [13, -64], [-7, -80]]) {
+        ctx.beginPath();
+        ctx.arc(fx, fy, 1.8, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.lineWidth = 3.8;
+      ctx.restore();
+    }
+
+    // Signature arching stamens & anthers
+    ctx.lineWidth = 2.5;
+    for (const [ang, len, antherAng] of [
+      [-1.08, 66, -0.3],
+      [-0.36, 78, 0.2],
+      [0.44, 72, -0.2],
+      [1.18, 64, 0.35],
+      [2.24, 62, 0.15],
+      [3.28, 64, -0.25],
+    ]) {
+      const ex = Math.sin(ang) * len;
+      const ey = -Math.cos(ang) * len;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.quadraticCurveTo(ex * 0.45 + 6, ey * 0.55 - 8, ex, ey);
+      ctx.stroke();
+
+      ctx.save();
+      ctx.translate(ex, ey);
+      ctx.rotate(ang + antherAng);
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 8, 3.3, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Central pistil & stigma
+    ctx.lineWidth = 2.8;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.quadraticCurveTo(-8, -42, 8, -88);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(8, -91, 4.5, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.restore();
+  }
+
+  function drawTrumpetLily(ctx, cx, cy, scale, angle) {
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(angle);
+    ctx.scale(scale, scale);
+
+    // Tapered trumpet throat & flared lily petals (side-profile)
+    ctx.lineWidth = 3.6;
+    // Left flared petal lip curving down to funnel neck
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.bezierCurveTo(-18, -45, -42, -90, -88, -124);
+    ctx.bezierCurveTo(-52, -134, -24, -112, -16, -86);
+    ctx.stroke();
+
+    // Right flared petal lip curving down to funnel neck
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.bezierCurveTo(22, -42, 54, -84, 102, -104);
+    ctx.bezierCurveTo(72, -124, 38, -110, 22, -84);
+    ctx.stroke();
+
+    // Center upper cupped petal emerging out of trumpet throat
+    ctx.beginPath();
+    ctx.moveTo(-16, -86);
+    ctx.bezierCurveTo(-24, -128, -4, -162, 14, -172);
+    ctx.bezierCurveTo(32, -152, 34, -116, 22, -84);
+    ctx.stroke();
+
+    // Delicate midribs
+    ctx.lineWidth = 2.1;
+    ctx.beginPath();
+    ctx.moveTo(-4, -22);
+    ctx.quadraticCurveTo(-30, -76, -68, -112);
+    ctx.moveTo(4, -22);
+    ctx.quadraticCurveTo(38, -68, 80, -96);
+    ctx.moveTo(2, -90);
+    ctx.quadraticCurveTo(8, -128, 12, -156);
+    ctx.stroke();
+
+    // Protruding stamens
+    ctx.lineWidth = 2.4;
+    for (const [cx1, cy1, tx, ty] of [
+      [-14, -74, -36, -152],
+      [18, -76, 48, -142],
+      [2, -80, 6, -162],
+    ]) {
+      ctx.beginPath();
+      ctx.moveTo(0, -34);
+      ctx.quadraticCurveTo(cx1, cy1, tx, ty);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.ellipse(tx, ty, 6.8, 3.0, -0.35, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    ctx.restore();
+  }
+
+  function drawLilyBud(ctx, cx, cy, scale, angle) {
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(angle);
+    ctx.scale(scale, scale);
+
+    ctx.lineWidth = 3.4;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.bezierCurveTo(-24, -28, -22, -92, 4, -132);
+    ctx.bezierCurveTo(24, -88, 22, -26, 0, 0);
+    ctx.stroke();
+
+    // Rib seam down bud
+    ctx.lineWidth = 2.1;
+    ctx.beginPath();
+    ctx.moveTo(-2, -10);
+    ctx.bezierCurveTo(-8, -48, -4, -88, 4, -126);
+    ctx.stroke();
+
+    ctx.restore();
+  }
+
+  function drawLilies(ctx) {
+    // Arching main botanical stalk & non-overlapping branch pedicels
+    ctx.lineWidth = 4.0;
+    ctx.beginPath();
+    // Main stalk up to upper-right trumpet lily base (656, 336)
+    ctx.moveTo(494, 882);
+    ctx.bezierCurveTo(510, 735, 558, 565, 656, 336);
+    // Branch pedicel curving cleanly up-left to connect behind front lily cleft
+    ctx.moveTo(540, 646);
+    ctx.quadraticCurveTo(476, 552, 408, 454);
+    // Upper-center lily bud pedicel rising cleanly from main stalk (581, 527)
+    ctx.moveTo(581, 527);
+    ctx.bezierCurveTo(552, 405, 514, 298, 468, 206);
+    // Right lower bud pedicel connected at main stalk (552, 608)
+    ctx.moveTo(552, 608);
+    ctx.quadraticCurveTo(676, 572, 786, 516);
+    ctx.stroke();
+
+    // Graceful narrow lance-shaped lily leaves placed cleanly below flowers
+    for (const [lx, ly, ang, len, wid] of [
+      [505, 818, -1.16, 178, 28],
+      [509, 804, 1.12, 168, 26],
+      [518, 742, -0.96, 192, 30],
+      [525, 718, 1.02, 184, 28],
+      [611, 444, 1.16, 134, 22],
+    ]) {
+      ctx.save();
+      ctx.translate(lx, ly);
+      ctx.rotate(ang);
+      ctx.lineWidth = 3.4;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.bezierCurveTo(-wid, -len * 0.35, -wid * 0.65, -len * 0.78, 0, -len);
+      ctx.bezierCurveTo(wid * 0.65, -len * 0.78, wid, -len * 0.35, 0, 0);
+      ctx.stroke();
+      ctx.lineWidth = 2.0;
+      ctx.beginPath();
+      ctx.moveTo(0, -10);
+      ctx.lineTo(0, -len * 0.84);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Blooms & buds
+    drawFrontLily(ctx, 338, 374, 1.06, -0.22);
+    drawTrumpetLily(ctx, 656, 336, 1.06, 0.38);
+    drawLilyBud(ctx, 468, 206, 0.9, -0.32);
+    drawLilyBud(ctx, 786, 516, 0.86, 0.92);
   }
 
   function drawFlorals(ctx) {
@@ -1400,6 +1797,8 @@
     bows: drawBows,
     kitty: drawKitty,
     florals: drawFlorals,
+    tulips: drawTulips,
+    lilies: drawLilies,
     mushrooms: drawMushrooms,
     castle: drawCastle,
     balloon: drawBalloon,
