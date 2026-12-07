@@ -23,14 +23,32 @@
     const Paper = Aquarelle.Paper;
     const defaultPage = Paper.PAGE_SIZE_BY_ID['landscape'];
 
+    // Scale internal simulation buffer & undo memory cleanly for low-end devices
+    const mem = navigator.deviceMemory || 4;
+    const cores = navigator.hardwareConcurrency || 4;
+    const isLowEnd = mem <= 3 || cores <= 4;
+    const simResScale = isLowEnd ? 0.72 : 1.0;
+    const simOpts = {
+      maxUndo: isLowEnd ? 7 : 12,
+      simScale: isLowEnd ? 0.36 : 0.5,
+    };
+
+    function scaledDims(sz) {
+      return {
+        width: Math.round(sz.width * simResScale),
+        height: Math.round(sz.height * simResScale),
+      };
+    }
+
+    const initDims = scaledDims(defaultPage);
     let sim;
     let isWebGL = false;
     try {
-      sim = new Aquarelle.WebGLSimulation(canvas, defaultPage.width, defaultPage.height);
+      sim = new Aquarelle.WebGLSimulation(canvas, initDims.width, initDims.height, simOpts);
       isWebGL = true;
     } catch (err) {
       console.warn('WebGL2 simulation unavailable, falling back to Canvas 2D:', err);
-      sim = new Aquarelle.Canvas2DSimulation(canvas, defaultPage.width, defaultPage.height);
+      sim = new Aquarelle.Canvas2DSimulation(canvas, initDims.width, initDims.height, simOpts);
       isWebGL = false;
     }
 
@@ -113,7 +131,8 @@
         const sz = Paper.PAGE_SIZE_BY_ID[sizeId];
         if (!sz) return;
         state.pageSizeId = sz.id;
-        sim.resize(sz.width, sz.height);
+        const dims = scaledDims(sz);
+        sim.resize(dims.width, dims.height);
         state.zoom = 1;
         state.panX = 0;
         state.panY = 0;
@@ -284,7 +303,7 @@
     // ---------------------------------------------------------------------
     const strokeCtrl = new Brushes.StrokeController(sim, () => ({
       toolId: state.toolId,
-      size: state.size,
+      size: state.size * simResScale,
       water: state.water,
       load: state.load,
       flow: state.flow,
@@ -338,7 +357,7 @@
       }
       const rect = canvas.getBoundingClientRect();
       const displayScale = rect.height / sim.height;
-      const dia = Math.max(6, state.size * tool.sizeScale * displayScale);
+      const dia = Math.max(6, state.size * simResScale * tool.sizeScale * displayScale);
       brushCursor.style.width = `${dia}px`;
       brushCursor.style.height = `${dia}px`;
       brushCursor.style.left = `${e.clientX}px`;
@@ -577,7 +596,12 @@
 
       const k = e.key.toLowerCase();
       if (!mod && k in shortcutMap) {
-        state.toolId = shortcutMap[k];
+        const targetId = shortcutMap[k];
+        const targetTool = Brushes.BY_ID[targetId];
+        if (targetTool && targetTool.cuteOnly && document.documentElement.dataset.theme !== 'cute') {
+          return;
+        }
+        state.toolId = targetId;
         applyTransform();
         ui.sync();
       } else if (!mod && k === 'd') {
@@ -614,22 +638,24 @@
     // ---------------------------------------------------------------------
     let lastTime = performance.now();
     let frameCount = 0;
+    const stepInterval = isLowEnd ? 2 : 1;
 
     function tick(now) {
-      const dt = Math.min(0.05, Math.max(0.004, (now - lastTime) / 1000));
-      lastTime = now;
-
-      if (sim.wetFramesRemaining > 0) {
+      frameCount++;
+      if (sim.wetFramesRemaining > 0 && frameCount % stepInterval === 0) {
+        const dt = Math.min(0.08, Math.max(0.004, (now - lastTime) / 1000));
+        lastTime = now;
         // Gradual drying over ~5–8 seconds depending on water pool depth
         const evapRate = isWebGL ? 0.115 * dt : 0.22 * dt;
         const active = sim.step(state.flow, evapRate);
         if (active) {
           sim.render(true);
         }
-        frameCount++;
         if (frameCount % 10 === 0 || sim.wetFramesRemaining === 0) {
           syncRuntime();
         }
+      } else if (sim.wetFramesRemaining <= 0) {
+        lastTime = now;
       }
 
       requestAnimationFrame(tick);

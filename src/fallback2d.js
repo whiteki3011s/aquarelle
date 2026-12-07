@@ -11,8 +11,17 @@
 
   const Aquarelle = (global.Aquarelle = global.Aquarelle || {});
 
+  // Precomputed 1024-entry linear -> sRGB LUT to avoid per-pixel Math.pow calls
+  const SRGB_LUT_SIZE = 1024;
+  const SRGB_LUT = new Uint8Array(SRGB_LUT_SIZE + 1);
+  for (let i = 0; i <= SRGB_LUT_SIZE; i++) {
+    const lin = i / SRGB_LUT_SIZE;
+    const s = lin <= 0.0031308 ? 12.92 * lin : 1.055 * Math.pow(lin, 1 / 2.4) - 0.055;
+    SRGB_LUT[i] = Math.max(0, Math.min(255, Math.round(s * 255)));
+  }
+
   class Canvas2DSimulation {
-    constructor(canvas, width, height) {
+    constructor(canvas, width, height, options = {}) {
       this.canvas = canvas;
       this.width = width;
       this.height = height;
@@ -24,9 +33,9 @@
         throw new Error('Canvas 2D context unavailable');
       }
 
-      // Sim at 0.5x resolution for smooth interactive frame rates on CPU
-      this.simW = Math.round(width * 0.5);
-      this.simH = Math.round(height * 0.5);
+      this.simScale = options.simScale || 0.5;
+      this.simW = Math.max(120, Math.round(width * this.simScale));
+      this.simH = Math.max(120, Math.round(height * this.simScale));
       const count = this.simW * this.simH;
 
       this.wetK = new Float32Array(count * 4);
@@ -58,7 +67,7 @@
       this.hasMask = false;
       this.undoStack = [];
       this.redoStack = [];
-      this.maxUndo = 10;
+      this.maxUndo = options.maxUndo || 8;
       this.seedCounter = 1;
     }
 
@@ -153,6 +162,42 @@
           } else if (params.brushShape === 4) {
             const h = Math.sin(x * 12.9898 + y * 78.233 + this.seedCounter) * 43758.5453;
             if (h - Math.floor(h) < 0.72) dab = 0;
+          } else if (params.brushShape === 5 || params.brushShape === 6) {
+            const relX = (x - cx) / radPx;
+            const relY = (y - cy) / radPx;
+            const ang = -(params.angle || 0);
+            const cs = Math.cos(ang);
+            const sn = Math.sin(ang);
+            const qx = relX * cs - relY * sn;
+            const qy = relX * sn + relY * cs;
+            const ax = Math.abs(qx);
+            if (params.brushShape === 5) {
+              const tVal = Math.max(0, Math.min(1, (ax - 0.06) / 0.82));
+              const halfH = Math.max(0.08, 0.09 + 0.34 * Math.sin(tVal * 2.75));
+              const yMid = -0.05 * tVal - 0.06;
+              const loopD = Math.hypot(((ax - 0.46) / 0.42) * 0.92, (qy - yMid) / halfH);
+              const loopM = loopD < 1.0 && ax > 0.04 ? Math.min(1, (1.02 - loopD) * 3.5) : 0;
+              const knotD = Math.hypot(qx * 0.95, qy + 0.05);
+              const knotM = knotD < 0.21 ? Math.min(1, (0.21 - knotD) * 12) : 0;
+              const tailX = 0.1 + Math.max(0, qy - 0.04) * 0.54;
+              const dTail = Math.abs(ax - tailX) / 0.11;
+              const tailM = qy > 0.03 && qy < 0.82 && dTail < 1.0 ? Math.min(1, (1.02 - dTail) * 3) : 0;
+              dab = Math.max(loopM, knotM, tailM * 0.92);
+            } else {
+              const bodyD = Math.hypot(qx / 0.075, (qy - 0.02) / 0.46);
+              const bodyM = bodyD < 1.0 ? Math.min(1, (1.0 - bodyD) * 3) : 0;
+              const headD = Math.hypot(qx, qy + 0.45);
+              const headM = headD < 0.11 ? Math.min(1, (0.11 - headD) * 20) : 0;
+              const uwx = (ax - 0.42) * 0.91 - (qy + 0.2) * -0.41;
+              const uwy = (ax - 0.42) * -0.41 + (qy + 0.2) * 0.91;
+              const uwD = Math.hypot(uwx / 0.44, uwy / 0.28);
+              const uwM = uwD < 1.0 && ax > 0.04 ? Math.min(1, (1.02 - uwD) * 3.8) : 0;
+              const lwx = (ax - 0.3) * 0.93 - (qy - 0.26) * 0.37;
+              const lwy = (ax - 0.3) * 0.37 + (qy - 0.26) * 0.93;
+              const lwD = Math.hypot(lwx / 0.3, lwy / 0.22);
+              const lwM = lwD < 1.0 && ax > 0.04 ? Math.min(1, (1.02 - lwD) * 3.8) : 0;
+              dab = Math.max(bodyM, headM, uwM, lwM);
+            }
           }
           if (dab <= 0.002) continue;
 
@@ -355,7 +400,7 @@
       const sh = this.simH;
       const data = this.imgData.data;
       const paperRg = Aquarelle.Pigments.PAPER_REFLECTANCE;
-      const { kmReflectance, spectralToLinearRGB, linearToSrgb } = Aquarelle.Pigments;
+      const { kmReflectance, spectralToLinearRGB } = Aquarelle.Pigments;
       const K = [0, 0, 0, 0];
       const S = [0, 0, 0, 0];
 
@@ -385,20 +430,23 @@
           const lin = spectralToLinearRGB(R);
           const wetDark = this.wetness[idx] > 0.02 ? 1 - Math.min(0.14, this.wetness[idx] * 0.25) : 1;
 
-          let r = linearToSrgb(lin[0] * wetDark);
-          let g = linearToSrgb(lin[1] * wetDark);
-          let b = linearToSrgb(lin[2] * wetDark);
+          const lr = Math.max(0, Math.min(1, lin[0] * wetDark));
+          const lg = Math.max(0, Math.min(1, lin[1] * wetDark));
+          const lb = Math.max(0, Math.min(1, lin[2] * wetDark));
+          let r = SRGB_LUT[Math.round(lr * SRGB_LUT_SIZE)];
+          let g = SRGB_LUT[Math.round(lg * SRGB_LUT_SIZE)];
+          let b = SRGB_LUT[Math.round(lb * SRGB_LUT_SIZE)];
 
           if (showMask && this.mask[idx] > 0.1) {
             const m = Math.min(0.55, this.mask[idx] * 0.55);
-            r = r * (1 - m) + 0.88 * m;
-            g = g * (1 - m) + 0.92 * m;
-            b = b * (1 - m) + 0.82 * m;
+            r = Math.round(r * (1 - m) + 224 * m);
+            g = Math.round(g * (1 - m) + 235 * m);
+            b = Math.round(b * (1 - m) + 209 * m);
           }
 
-          data[b4] = Math.round(r * 255);
-          data[b4 + 1] = Math.round(g * 255);
-          data[b4 + 2] = Math.round(b * 255);
+          data[b4] = r;
+          data[b4 + 1] = g;
+          data[b4 + 2] = b;
           data[b4 + 3] = 255;
         }
       }
@@ -496,8 +544,8 @@
       this.height = newHeight;
       this.canvas.width = newWidth;
       this.canvas.height = newHeight;
-      this.simW = Math.round(newWidth * 0.5);
-      this.simH = Math.round(newHeight * 0.5);
+      this.simW = Math.max(120, Math.round(newWidth * this.simScale));
+      this.simH = Math.max(120, Math.round(newHeight * this.simScale));
       const count = this.simW * this.simH;
 
       this.wetK = new Float32Array(count * 4);

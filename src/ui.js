@@ -35,6 +35,10 @@
       '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="4"/><circle cx="12" cy="12" r="3.5"/></svg>',
     smudge:
       '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v9a2 2 0 0 0 4 0V9a2 2 0 0 1 4 0v5a7 7 0 0 1-14 0v-3a2 2 0 0 1 4 0"/></svg>',
+    bows:
+      '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10.5 10C6.5 5 2.5 6.8 3.2 11c.5 3 4.5 2.5 7.3.6M13.5 10c4-5 8-3.2 7.3 1-.5 3-4.5 2.5-7.3.6M10.5 12l-3.5 7.5M13.5 12l3.5 7.5"/><circle cx="12" cy="11" r="1.7"/></svg>',
+    butterfly:
+      '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6.5v11.5"/><path d="M11 10.5C6.5 4.5 2.5 6.2 3.2 11c.4 2.8 4.4 2.5 7.8.6M13 10.5c4.5-6 8.5-4.3 7.8.5-.4 2.8-4.4 2.5-7.8.6"/><path d="M11 13c-4 1.6-5 5.2-1.8 6 1.8.4 2.4-1.5 1.8-4.5M13 13c4 1.6 5 5.2 1.8 6-1.8.4-2.4-1.5-1.8-4.5"/></svg>',
     pan:
       '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M18 11V6a1.5 1.5 0 0 0-3 0v4M15 9V4.5a1.5 1.5 0 0 0-3 0V9M12 9V5.5a1.5 1.5 0 0 0-3 0V11M9 11V8.5a1.5 1.5 0 0 0-3 0v5a6 6 0 0 0 12 0V11a1.5 1.5 0 0 0-3 0"/></svg>',
   };
@@ -105,6 +109,7 @@
       { id: 'brushes', label: 'Brushes', items: Brushes.TOOLS.filter((t) => t.group === 'brushes') },
       { id: 'water', label: 'Water', items: Brushes.TOOLS.filter((t) => t.group === 'water') },
       { id: 'special', label: 'Special tools', items: Brushes.TOOLS.filter((t) => t.group === 'special') },
+      { id: 'cute', label: 'Cute stamps', cuteOnly: true, items: Brushes.TOOLS.filter((t) => t.group === 'cute') },
       {
         id: 'nav',
         label: 'Navigation',
@@ -127,14 +132,14 @@
         const sep = document.createElement('span');
         sep.setAttribute('role', 'separator');
         sep.setAttribute('aria-orientation', 'horizontal');
-        sep.className = 'tool-sep';
+        sep.className = grp.cuteOnly ? 'tool-sep cute-only-sep' : 'tool-sep';
         toolToolbar.appendChild(sep);
       }
 
       const grpEl = document.createElement('div');
       grpEl.setAttribute('role', 'group');
       grpEl.setAttribute('aria-label', grp.label);
-      grpEl.className = 'tool-group';
+      grpEl.className = grp.cuteOnly ? 'tool-group cute-only-group' : 'tool-group';
 
       for (const tool of grp.items) {
         const btn = document.createElement('button');
@@ -275,10 +280,18 @@
       btnToggleProps.setAttribute('aria-expanded', open ? 'true' : 'false');
     }
 
-    // Start collapsed on tablet & mobile screens to give canvas maximum space
-    if (window.innerWidth <= 1040) {
+    // Collapse properties drawer automatically when screen width is <= 1040px
+    let lastWasCompact = window.innerWidth <= 1040;
+    if (lastWasCompact) {
       setPropsOpen(false);
     }
+    window.addEventListener('resize', () => {
+      const compact = window.innerWidth <= 1040;
+      if (compact !== lastWasCompact) {
+        lastWasCompact = compact;
+        setPropsOpen(!compact);
+      }
+    });
 
     function closeOverlaysOnCompact() {
       if (window.innerWidth <= 1040) {
@@ -394,6 +407,9 @@
         playThemeAnimation(next, sourceBtn);
       }
       document.documentElement.dataset.theme = next;
+      if (next !== 'cute' && (state.toolId === 'bows' || state.toolId === 'butterfly')) {
+        callbacks.onSelectTool('round');
+      }
       themeButtons.forEach((btn) => {
         btn.setAttribute('aria-pressed', btn.dataset.themeChoice === next ? 'true' : 'false');
       });
@@ -602,6 +618,8 @@
           ? 'Brush'
           : activeTool.group === 'water'
           ? 'Water'
+          : activeTool.group === 'cute'
+          ? 'Cute Stamp Brush'
           : activeTool.group === 'special'
           ? 'Special Tool'
           : 'View';

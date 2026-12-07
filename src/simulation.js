@@ -152,7 +152,7 @@
       float bristles = smoothstep(0.28, 0.82, noise2(vec2(rot.x * 160.0, rot.y * 320.0) + uSeed * 7.0));
       float peakCatch = smoothstep(uDrySkip - 0.18, uDrySkip + 0.22, paper.r);
       dab = baseDab * bristles * peakCatch * 1.25;
-    } else {
+    } else if (uBrushShape == 4) {
       // Splatter spray
       vec2 cell = floor((vUv - uPos) * aspect / (rad * 0.24));
       vec2 cellUv = fract((vUv - uPos) * aspect / (rad * 0.24));
@@ -165,6 +165,45 @@
         float dd = length(cellUv - dropPos) / dropRad;
         dab = (1.0 - smoothstep(0.55, 1.0, dd)) * (1.0 - smoothstep(0.45, 1.15, distCenter));
       }
+    } else if (uBrushShape == 5) {
+      // Cute Mode: Ribbon Bow watercolor stamp (flip Y so +y points downward)
+      vec2 q = vec2(rot.x, -rot.y) / rad;
+      float ax = abs(q.x);
+      float t = clamp((ax - 0.06) / 0.82, 0.0, 1.0);
+      float halfH = 0.09 + 0.34 * sin(t * 2.75);
+      float yMid = -0.05 * t - 0.06;
+      float u = (ax - 0.46) / 0.42;
+      float v = (q.y - yMid) / max(halfH, 0.08);
+      float loopD = length(vec2(u * 0.92, v));
+      float loopMask = (1.0 - smoothstep(0.74, 1.02, loopD)) * smoothstep(0.03, 0.14, ax);
+      float foldShade = mix(0.78, 1.0, smoothstep(0.25, 0.85, loopD));
+      float knotMask = 1.0 - smoothstep(0.13, 0.21, length(vec2(q.x * 0.95, q.y + 0.05)));
+      float tailX = 0.10 + max(0.0, q.y - 0.04) * 0.54;
+      float dTail = abs(ax - tailX) / 0.11;
+      float tailMask = (1.0 - smoothstep(0.68, 1.04, dTail))
+                     * smoothstep(0.02, 0.12, q.y)
+                     * (1.0 - smoothstep(0.68, 0.84, q.y));
+      dab = max(max(loopMask * foldShade, knotMask), tailMask * 0.92);
+    } else if (uBrushShape == 6) {
+      // Cute Mode: Butterfly watercolor stamp (flip Y so upper wings point upward)
+      vec2 q = vec2(rot.x, -rot.y) / rad;
+      float ax = abs(q.x);
+      float body = 1.0 - smoothstep(0.65, 1.0, length(vec2(q.x / 0.075, (q.y - 0.02) / 0.46)));
+      float head = 1.0 - smoothstep(0.06, 0.11, length(q - vec2(0.0, -0.45)));
+      vec2 uw = vec2(
+        (ax - 0.42) * 0.91 - (q.y + 0.20) * (-0.41),
+        (ax - 0.42) * (-0.41) + (q.y + 0.20) * 0.91
+      );
+      float uwDist = length(vec2(uw.x / 0.44, uw.y / 0.28));
+      float upperWing = (1.0 - smoothstep(0.76, 1.02, uwDist)) * smoothstep(0.03, 0.12, ax);
+      vec2 lw = vec2(
+        (ax - 0.30) * 0.93 - (q.y - 0.26) * 0.37,
+        (ax - 0.30) * 0.37 + (q.y - 0.26) * 0.93
+      );
+      float lwDist = length(vec2(lw.x / 0.30, lw.y / 0.22));
+      float lowerWing = (1.0 - smoothstep(0.76, 1.02, lwDist)) * smoothstep(0.03, 0.12, ax);
+      float wingShade = mix(0.76, 1.0, smoothstep(0.35, 0.9, min(uwDist, lwDist)));
+      dab = max(max(body, head), max(upperWing, lowerWing) * wingShade);
     }
 
     dab = clamp(dab, 0.0, 1.0);
@@ -770,12 +809,16 @@
   }
 
   class WebGLSimulation {
-    constructor(canvas, width, height) {
+    constructor(canvas, width, height, options = {}) {
       this.canvas = canvas;
       this.width = width;
       this.height = height;
       this.canvas.width = width;
       this.canvas.height = height;
+
+      canvas.addEventListener('webglcontextlost', (e) => {
+        e.preventDefault();
+      });
 
       const gl = canvas.getContext('webgl2', {
         alpha: false,
@@ -834,7 +877,7 @@
       this.hasMask = false;
       this.undoStack = [];
       this.redoStack = [];
-      this.maxUndo = 14;
+      this.maxUndo = options.maxUndo || 12;
       this.seedCounter = 1;
     }
 

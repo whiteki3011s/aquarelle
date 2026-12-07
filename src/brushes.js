@@ -190,6 +190,38 @@
       spacing: 0.18,
       taperMin: 0.45,
     },
+    {
+      id: 'bows',
+      name: 'Ribbon Bows',
+      group: 'cute',
+      cuteOnly: true,
+      shortcut: 'B',
+      description: 'Leaves delicate painted watercolor ribbon bows along your stroke',
+      toolMode: 0,
+      brushShape: 5,
+      sizeScale: 1.75,
+      waterBias: -0.05,
+      loadBias: 0.12,
+      hardness: 0.8,
+      spacing: 1.55,
+      taperMin: 0.65,
+    },
+    {
+      id: 'butterfly',
+      name: 'Butterflies',
+      group: 'cute',
+      cuteOnly: true,
+      shortcut: 'U',
+      description: 'Stamps soft watercolor butterflies fluttering across the paper',
+      toolMode: 0,
+      brushShape: 6,
+      sizeScale: 1.85,
+      waterBias: -0.05,
+      loadBias: 0.12,
+      hardness: 0.8,
+      spacing: 1.65,
+      taperMin: 0.65,
+    },
   ];
 
   const TOOL_BY_ID = Object.fromEntries(TOOLS.map((t) => [t.id, t]));
@@ -207,18 +239,32 @@
       this.lastAngle = 0;
       this.accumDist = 0;
       this.smoothPressure = 0.5;
+      this.stampIndex = 0;
     }
 
     begin(normX, normY, pressure, pointerType, altKey) {
       this.sim.pushUndo();
       this.active = true;
+      this.stampIndex = 0;
       const p = this._resolvePressure(pressure, pointerType, 0);
       this.smoothPressure = p;
       this.lastPt = { x: normX, y: normY, p };
       this.accumDist = 0;
 
+      const settings = this.getSettings();
+      const tool = TOOL_BY_ID[settings.toolId] || TOOLS[0];
+      const initAngle = tool.brushShape === 5 ? 0.08 : tool.brushShape === 6 ? 0.15 : this.lastAngle;
       // Emit initial dab
-      this._emitDab(normX, normY, normX, normY, p, this.lastAngle, altKey, 0.65);
+      this._emitDab(
+        normX,
+        normY,
+        normX,
+        normY,
+        p,
+        initAngle,
+        altKey,
+        tool.brushShape >= 5 ? 0.92 : 0.65
+      );
     }
 
     move(normX, normY, pressure, pointerType, altKey) {
@@ -237,6 +283,26 @@
 
       const baseRadius = (settings.size / this.sim.height) * 0.5 * tool.sizeScale;
       const spacingDist = Math.max(0.0018, baseRadius * tool.spacing);
+
+      if (tool.brushShape >= 5) {
+        // Stamp brushes (bows / butterflies) wait until full spacing distance before placing next motif
+        this.accumDist += dist;
+        if (this.accumDist < spacingDist) {
+          this.lastPt = { x: normX, y: normY, p: targetP };
+          this.smoothPressure = targetP;
+          return;
+        }
+        this.accumDist = 0;
+        this.stampIndex++;
+        const stampAngle =
+          tool.brushShape === 5
+            ? Math.sin(this.stampIndex * 1.7) * 0.24
+            : angle + Math.PI * 0.5;
+        this._emitDab(normX, normY, normX, normY, targetP, stampAngle, altKey, 0.92);
+        this.smoothPressure = targetP;
+        this.lastPt = { x: normX, y: normY, p: targetP };
+        return;
+      }
 
       const steps = Math.max(1, Math.min(48, Math.ceil(dist / spacingDist)));
       let prevX = this.lastPt.x;
