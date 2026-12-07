@@ -65,6 +65,7 @@
 
       this.wetFramesRemaining = 0;
       this.hasMask = false;
+      this.hasPaint = false;
       this.undoStack = [];
       this.redoStack = [];
       this.maxUndo = options.maxUndo || 8;
@@ -111,6 +112,7 @@
       this.gran.fill(0);
       this.wetFramesRemaining = 0;
       this.hasMask = false;
+      this.hasPaint = false;
       this.render();
     }
 
@@ -267,6 +269,7 @@
 
       if (params.toolMode !== 4) {
         this.wetFramesRemaining = Math.max(this.wetFramesRemaining, 240);
+        if (params.toolMode === 0) this.hasPaint = true;
       }
       // Keep aspect var referenced cleanly
       void aspect;
@@ -592,6 +595,44 @@
       this.undoStack.length = 0;
       this.redoStack.length = 0;
       this.setTemplate(this.templateId);
+    }
+
+    exportLayerData() {
+      const len = this.simW * this.simH * 4;
+      const dryK = new Uint8Array(len);
+      const dryS = new Uint8Array(len);
+      for (let i = 0; i < len; i++) {
+        const k = Math.max(0, Math.min(6.0, this.dryK[i] + this.wetK[i]));
+        const s = Math.max(0, Math.min(6.0, this.dryS[i] + this.wetS[i]));
+        dryK[i] = Math.round((k / 6.0) * 255);
+        dryS[i] = Math.round((s / 6.0) * 255);
+      }
+      return { width: this.simW, height: this.simH, dryK, dryS };
+    }
+
+    async importLayerData(payload) {
+      if (!payload) return false;
+      this.clearAll(false);
+      if (payload.type === 'layers' && payload.dryK && payload.dryS) {
+        const sw = payload.width || this.simW;
+        const sh = payload.height || this.simH;
+        for (let y = 0; y < this.simH; y++) {
+          const sy = Math.min(sh - 1, Math.floor((y / this.simH) * sh));
+          for (let x = 0; x < this.simW; x++) {
+            const sx = Math.min(sw - 1, Math.floor((x / this.simW) * sw));
+            const si = (sy * sw + sx) * 4;
+            const di = (y * this.simW + x) * 4;
+            for (let c = 0; c < 4; c++) {
+              this.dryK[di + c] = (payload.dryK[si + c] / 255) * 6.0;
+              this.dryS[di + c] = (payload.dryS[si + c] / 255) * 6.0;
+            }
+          }
+        }
+        this.hasPaint = true;
+        this.render(true);
+        return true;
+      }
+      return false;
     }
   }
 

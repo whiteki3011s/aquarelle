@@ -370,6 +370,8 @@
     const menuCategories = document.getElementById('menuCategories');
     const themeButtons = Array.from(document.querySelectorAll('[data-theme-choice]'));
     const templateGrid = document.getElementById('templateGrid');
+    const savedSection = document.getElementById('savedSection');
+    const savedGrid = document.getElementById('savedGrid');
     const templateCards = new Map();
     let activeCategory = 'all';
 
@@ -423,8 +425,64 @@
       });
     });
 
+    function renderSavedGallery(entries) {
+      if (!savedSection || !savedGrid) return;
+      if (!entries || entries.length === 0) {
+        savedSection.hidden = true;
+        savedGrid.innerHTML = '';
+        return;
+      }
+      savedSection.hidden = false;
+      savedGrid.innerHTML = '';
+      for (const item of entries) {
+        const card = document.createElement('div');
+        card.className = 'saved-card';
+        card.setAttribute('role', 'listitem');
+
+        const openBtn = document.createElement('button');
+        openBtn.type = 'button';
+        openBtn.className = 'saved-open-btn';
+
+        const img = document.createElement('img');
+        img.className = 'saved-thumb';
+        img.alt = item.name || 'Saved drawing';
+        img.src = item.thumbDataUrl;
+
+        const meta = document.createElement('div');
+        meta.className = 'template-meta';
+        const name = document.createElement('span');
+        name.className = 'template-name';
+        name.textContent = item.name || 'Untitled';
+        const sub = document.createElement('span');
+        sub.className = 'template-sub';
+        const dt = new Date(item.updatedAt || Date.now());
+        sub.textContent = dt.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+        meta.append(name, sub);
+
+        openBtn.append(img, meta);
+        openBtn.addEventListener('click', () => {
+          callbacks.onOpenSavedDrawing(item);
+        });
+
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'saved-del-btn';
+        delBtn.setAttribute('aria-label', `Delete ${item.name || 'saved drawing'}`);
+        delBtn.title = 'Delete saved drawing';
+        delBtn.textContent = '×';
+        delBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          callbacks.onDeleteSavedDrawing(item.id);
+        });
+
+        card.append(openBtn, delBtn);
+        savedGrid.appendChild(card);
+      }
+    }
+
     function openMenu(allowResume = true) {
       btnResumeStudio.hidden = !allowResume;
+      if (callbacks.onRefreshSavedGallery) callbacks.onRefreshSavedGallery();
       document.body.classList.remove('in-studio');
       window.scrollTo({ top: 0, behavior: 'auto' });
     }
@@ -538,8 +596,25 @@
     const btnZoomOut = document.getElementById('btnZoomOut');
     const btnZoomReset = document.getElementById('btnZoomReset');
     const btnZoomIn = document.getElementById('btnZoomIn');
+    const btnSaveDrawing = document.getElementById('btnSaveDrawing');
+    const saveBtnLabel = document.getElementById('saveBtnLabel');
     const btnExport = document.getElementById('btnExport');
     const wetIndicator = document.getElementById('wetIndicator');
+
+    if (btnSaveDrawing) {
+      btnSaveDrawing.addEventListener('click', async () => {
+        if (callbacks.onSaveDrawing) {
+          await callbacks.onSaveDrawing();
+          if (saveBtnLabel) {
+            saveBtnLabel.textContent = 'Saved';
+            setTimeout(() => {
+              saveBtnLabel.textContent = 'Save';
+            }, 1400);
+          }
+          announce('Drawing saved locally');
+        }
+      });
+    }
 
     btnUndo.addEventListener('click', () => {
       if (btnUndo.getAttribute('aria-disabled') === 'true') return;
@@ -744,6 +819,10 @@
       closeOverlaysOnCompact,
       openMenu,
       closeMenu,
+      renderSavedGallery,
+      setResumeVisible(visible) {
+        if (btnResumeStudio) btnResumeStudio.hidden = !visible;
+      },
     };
   }
 

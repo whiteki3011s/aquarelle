@@ -58,6 +58,7 @@
       paperPreset: 'cold-press',
       pageSizeId: defaultPage.id,
       templateId: 'blank',
+      currentDrawingId: null,
       size: 32,
       water: 0.55,
       load: 0.68,
@@ -116,6 +117,64 @@
       canvas.style.height = `${Math.floor(sim.height * scale)}px`;
     }
 
+    let saveTimer = null;
+    const Storage = Aquarelle.Storage;
+
+    async function persistCurrentDrawing(force = false) {
+      if (!Storage) return null;
+      if (!force && !sim.hasPaint) return null;
+      const tpl = Aquarelle.Templates && Aquarelle.Templates.BY_ID[state.templateId];
+      const baseName = tpl ? tpl.name : 'Watercolor Sheet';
+      if (!state.currentDrawingId) {
+        state.currentDrawingId = `drw-${Date.now().toString(36)}`;
+      }
+      const entry = await Storage.saveDrawing(sim, {
+        id: state.currentDrawingId,
+        name: baseName,
+        templateId: state.templateId,
+        paperPreset: state.paperPreset,
+        pageSizeId: state.pageSizeId,
+      });
+      ui.renderSavedGallery(Storage.readGalleryIndex());
+      return entry;
+    }
+
+    function scheduleAutoSave() {
+      if (!Storage || !sim.hasPaint) return;
+      clearTimeout(saveTimer);
+      saveTimer = setTimeout(() => {
+        persistCurrentDrawing(false);
+      }, 900);
+    }
+
+    async function loadSavedDrawingByEntry(entry) {
+      if (!Storage || !entry) return false;
+      const sz = Paper.PAGE_SIZE_BY_ID[entry.pageSizeId] || defaultPage;
+      state.pageSizeId = sz.id;
+      state.paperPreset = entry.paperPreset || 'cold-press';
+      state.templateId = entry.templateId || 'blank';
+      state.currentDrawingId = entry.id;
+
+      const dims = scaledDims(sz);
+      sim.resize(dims.width, dims.height);
+      sim.setPaperPreset(state.paperPreset);
+      sim.setTemplate(state.templateId);
+
+      const payload = await Storage.loadDrawingPayload(entry.id);
+      if (payload) {
+        await sim.importLayerData(payload);
+      }
+      Storage.setActiveDrawingId(entry.id);
+      state.zoom = 1;
+      state.panX = 0;
+      state.panY = 0;
+      fitCanvasToStage();
+      applyTransform();
+      ui.sync();
+      syncRuntime();
+      return true;
+    }
+
     const ui = Aquarelle.UI.createUI(state, {
       onSelectTool(id) {
         state.toolId = id;
@@ -126,6 +185,7 @@
         state.paperPreset = presetId;
         sim.setPaperPreset(presetId);
         ui.sync();
+        scheduleAutoSave();
       },
       onSelectPageSize(sizeId) {
         const sz = Paper.PAGE_SIZE_BY_ID[sizeId];
@@ -140,8 +200,16 @@
         applyTransform();
         ui.sync();
         syncRuntime();
+        scheduleAutoSave();
       },
-      onSelectTemplate(templateId) {
+      async onSelectTemplate(templateId) {
+        // Auto-save any existing painted work before opening a new sheet
+        if (sim.hasPaint) {
+          clearTimeout(saveTimer);
+          await persistCurrentDrawing(true);
+        }
+        state.currentDrawingId = null;
+        if (Storage) Storage.setActiveDrawingId(null);
         state.templateId = templateId;
         sim.clearAll(false);
         sim.setTemplate(templateId);
@@ -152,6 +220,33 @@
         applyTransform();
         ui.sync();
         syncRuntime();
+      },
+      async onSaveDrawing() {
+        clearTimeout(saveTimer);
+        await persistCurrentDrawing(true);
+      },
+      async onOpenSavedDrawing(entry) {
+        if (sim.hasPaint && state.currentDrawingId !== entry.id) {
+          clearTimeout(saveTimer);
+          await persistCurrentDrawing(true);
+        }
+        await loadSavedDrawingByEntry(entry);
+        ui.closeMenu();
+        ui.announce(`Opened saved drawing ${entry.name}`);
+      },
+      async onDeleteSavedDrawing(id) {
+        if (!Storage) return;
+        const nextList = await Storage.deleteDrawing(id);
+        if (state.currentDrawingId === id) {
+          state.currentDrawingId = null;
+        }
+        ui.renderSavedGallery(nextList);
+        ui.setResumeVisible(Boolean(state.currentDrawingId || sim.hasPaint));
+      },
+      onRefreshSavedGallery() {
+        if (Storage) {
+          ui.renderSavedGallery(Storage.readGalleryIndex());
+        }
       },
       onEnterStudio() {
         requestAnimationFrame(() => {
@@ -176,6 +271,7 @@
         }
         state.colorSource = 'mix';
         recomputeActiveColor();
+        if (Storage) Storage.saveMixingWell(state.mixEntries, state.mixWater);
         ui.sync();
       },
       onAdjustMixDrop(index, delta) {
@@ -189,6 +285,7 @@
           state.colorSource = 'pigment';
         }
         recomputeActiveColor();
+        if (Storage) Storage.saveMixingWell(state.mixEntries, state.mixWater);
         ui.sync();
       },
       onClearMix() {
@@ -197,6 +294,7 @@
           state.colorSource = 'pigment';
         }
         recomputeActiveColor();
+        if (Storage) Storage.saveMixingWell(state.mixEntries, state.mixWater);
         ui.sync();
       },
       onSelectMix() {
@@ -207,6 +305,7 @@
       },
       onChangeMixWater(val) {
         state.mixWater = val;
+        if (Storage) Storage.saveMixingWell(state.mixEntries, state.mixWater);
         if (state.mixEntries.length > 0) {
           state.colorSource = 'mix';
           recomputeActiveColor();
@@ -225,21 +324,29 @@
       },
       onUndo() {
         const ok = sim.undo();
-        if (ok) syncRuntime();
+        if (ok) {
+          syncRuntime();
+          scheduleAutoSave();
+        }
         return ok;
       },
       onRedo() {
         const ok = sim.redo();
-        if (ok) syncRuntime();
+        if (ok) {
+          syncRuntime();
+          scheduleAutoSave();
+        }
         return ok;
       },
       onDryInstantly() {
         sim.dryInstantly(true);
         syncRuntime();
+        scheduleAutoSave();
       },
       onPeelMask() {
         sim.peelMask(true);
         syncRuntime();
+        scheduleAutoSave();
       },
       onClearCanvas() {
         sim.clearAll(true);
@@ -521,6 +628,7 @@
         strokeCtrl.end();
         activeStrokePointerId = null;
         syncRuntime();
+        scheduleAutoSave();
       }
     }
 
@@ -576,12 +684,14 @@
           sim.undo();
         }
         syncRuntime();
+        scheduleAutoSave();
         return;
       }
       if (mod && e.key.toLowerCase() === 'y') {
         e.preventDefault();
         sim.redo();
         syncRuntime();
+        scheduleAutoSave();
         return;
       }
 
@@ -607,6 +717,7 @@
       } else if (!mod && k === 'd') {
         sim.dryInstantly(true);
         syncRuntime();
+        scheduleAutoSave();
       } else if (!mod && k === '[') {
         state.size = Math.max(2, state.size - 2);
         ui.sync();
@@ -666,12 +777,57 @@
     sim.render(true);
     requestAnimationFrame(tick);
 
-    // Reveal studio once shaders, paper texture, and title animation are ready
+    // Restore mixing well and any previously saved drawings from local storage
+    const restorePromise = (async () => {
+      if (!Storage) return;
+      const savedMix = Storage.loadMixingWell();
+      if (savedMix && Array.isArray(savedMix.entries)) {
+        state.mixWater = typeof savedMix.water === 'number' ? savedMix.water : 0.25;
+        state.mixEntries = savedMix.entries
+          .map((it) => ({ pigment: Pigments.BY_ID[it.id], weight: it.weight }))
+          .filter((it) => it.pigment && it.weight > 0);
+        const mixSlider = document.getElementById('sliderMixWater');
+        const mixVal = document.getElementById('valMixWater');
+        if (mixSlider && mixVal) {
+          const pct = Math.round(state.mixWater * 100);
+          mixSlider.value = String(pct);
+          mixSlider.style.setProperty('--control-value', String(pct));
+          mixVal.textContent = `${pct}%`;
+        }
+        recomputeActiveColor();
+        ui.sync();
+      }
+
+      const gallery = Storage.readGalleryIndex();
+      ui.renderSavedGallery(gallery);
+      const activeId = Storage.getActiveDrawingId();
+      const activeEntry = activeId ? gallery.find((g) => g.id === activeId) : gallery[0];
+      if (activeEntry) {
+        await loadSavedDrawingByEntry(activeEntry);
+        ui.setResumeVisible(true);
+      }
+    })();
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden' && sim.hasPaint) {
+        clearTimeout(saveTimer);
+        persistCurrentDrawing(false);
+      }
+    });
+    window.addEventListener('pagehide', () => {
+      if (sim.hasPaint) {
+        clearTimeout(saveTimer);
+        persistCurrentDrawing(false);
+      }
+    });
+
+    // Reveal studio once shaders, paper texture, saved state, and title animation are ready
     const reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const minRevealMs = reducedMotion ? 120 : 1200;
     const fontsReady = document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve();
     Promise.all([
       fontsReady,
+      restorePromise,
       new Promise((resolve) => setTimeout(resolve, minRevealMs)),
     ]).then(() => {
       if (loaderStatus) loaderStatus.textContent = 'Ready';

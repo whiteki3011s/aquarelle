@@ -759,6 +759,25 @@
     fragColor = vec4(srgb, 1.0);
   }`;
 
+  const PACK_SUM_FRAG = `${GLSL_COMMON}
+  in vec2 vUv;
+  uniform sampler2D uDry;
+  uniform sampler2D uWet;
+  out vec4 fragColor;
+  void main() {
+    vec4 total = unpackKS(texture(uDry, vUv)) + unpackKS(texture(uWet, vUv));
+    fragColor = clamp(total / 6.0, 0.0, 1.0);
+  }`;
+
+  const UNPACK_NORM_FRAG = `${GLSL_COMMON}
+  in vec2 vUv;
+  uniform sampler2D uSrc;
+  out vec4 fragColor;
+  void main() {
+    vec4 val = texture(uSrc, vUv) * 6.0;
+    fragColor = packKS(val);
+  }`;
+
   function compileShader(gl, type, source) {
     const sh = gl.createShader(type);
     gl.shaderSource(sh, source);
@@ -875,6 +894,7 @@
       // Simulation activity tracking
       this.wetFramesRemaining = 0;
       this.hasMask = false;
+      this.hasPaint = false;
       this.undoStack = [];
       this.redoStack = [];
       this.maxUndo = options.maxUndo || 12;
@@ -922,6 +942,8 @@
         instantDryDry: createProgram(gl, VERT_SRC, INSTANT_DRY_DRY_FRAG),
         clearWet: createProgram(gl, VERT_SRC, CLEAR_WET_FRAG),
         composite: createProgram(gl, VERT_SRC, COMPOSITE_FRAG),
+        packSum: createProgram(gl, VERT_SRC, PACK_SUM_FRAG),
+        unpackNorm: createProgram(gl, VERT_SRC, UNPACK_NORM_FRAG),
       };
     }
 
@@ -1103,6 +1125,7 @@
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       this.wetFramesRemaining = 0;
       this.hasMask = false;
+      this.hasPaint = false;
       this.render();
     }
 
@@ -1218,6 +1241,7 @@
       }
       if (params.toolMode !== 4 && params.toolMode !== 6) {
         this.wetFramesRemaining = Math.max(this.wetFramesRemaining, 520);
+        if (params.toolMode === 0) this.hasPaint = true;
       }
     }
 
@@ -1575,6 +1599,113 @@
       this._disposeLayerSet(oldB);
       this._disposeLayerSet(oldTmp);
       this.setTemplate(this.templateId);
+    }
+
+    exportLayerData() {
+      const gl = this.gl;
+      const w = this.width;
+      const h = this.height;
+      const tmpTex = createTexture(gl, w, h, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE);
+      const fb = gl.createFramebuffer();
+      gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tmpTex, 0);
+      gl.viewport(0, 0, w, h);
+
+      const p = this.programs.packSum;
+      gl.useProgram(p);
+      gl.uniform1f(gl.getUniformLocation(p, 'uKScale'), this.kScale);
+
+      this._bindTex(0, p, 'uDry', this.layersA.dryK);
+      this._bindTex(1, p, 'uWet', this.layersA.wetK);
+      this._drawQuad();
+      const dryK = new Uint8Array(w * h * 4);
+      gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, dryK);
+
+      this._bindTex(0, p, 'uDry', this.layersA.dryS);
+      this._bindTex(1, p, 'uWet', this.layersA.wetS);
+      this._drawQuad();
+      const dryS = new Uint8Array(w * h * 4);
+      gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, dryS);
+
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.deleteFramebuffer(fb);
+      gl.deleteTexture(tmpTex);
+      return { width: w, height: h, dryK, dryS };
+    }
+
+    async importLayerData(payload) {
+      if (!payload) return false;
+      this.clearAll(false);
+      const gl = this.gl;
+
+      let w = payload.width || this.width;
+      let h = payload.height || this.height;
+      let dryKBytes = payload.dryK;
+      let drySBytes = payload.dryS;
+
+      if (payload.type === 'image' && payload.dataUrl) {
+        const img = await new Promise((resolve) => {
+          const el = new Image();
+          el.onload = () => resolve(el);
+          el.onerror = () => resolve(null);
+          el.src = payload.dataUrl;
+        });
+        if (!img) return false;
+        w = this.width;
+        h = this.height;
+        const c = document.createElement('canvas');
+        c.width = w;
+        c.height = h;
+        const ctx = c.getContext('2d');
+        ctx.drawImage(img, 0, 0, w, h);
+        const px = ctx.getImageData(0, 0, w, h).data;
+        dryKBytes = new Uint8Array(w * h * 4);
+        drySBytes = new Uint8Array(w * h * 4);
+        for (let y = 0; y < h; y++) {
+          const srcY = h - 1 - y; // flip Y for WebGL texture order
+          for (let x = 0; x < w; x++) {
+            const si = (srcY * w + x) * 4;
+            const di = (y * w + x) * 4;
+            const r = Math.max(0.015, Math.min(1, px[si] / 245));
+            const g = Math.max(0.015, Math.min(1, px[si + 1] / 247));
+            const b = Math.max(0.015, Math.min(1, px[si + 2] / 248));
+            const amb = Math.min(r, g) * 0.72 + (r * 0.52 + g * 0.48) * 0.28;
+            dryKBytes[di] = Math.min(255, Math.round((-0.52 * Math.log(b) / 6.0) * 255));
+            dryKBytes[di + 1] = Math.min(255, Math.round((-0.52 * Math.log(g) / 6.0) * 255));
+            dryKBytes[di + 2] = Math.min(255, Math.round((-0.52 * Math.log(amb) / 6.0) * 255));
+            dryKBytes[di + 3] = Math.min(255, Math.round((-0.52 * Math.log(r) / 6.0) * 255));
+            drySBytes[di] = 2;
+            drySBytes[di + 1] = 2;
+            drySBytes[di + 2] = 2;
+            drySBytes[di + 3] = 2;
+          }
+        }
+      }
+
+      if (!dryKBytes || !drySBytes) return false;
+
+      const srcK = createTexture(gl, w, h, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, dryKBytes, false);
+      const srcS = createTexture(gl, w, h, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, drySBytes, false);
+
+      const p = this.programs.unpackNorm;
+      gl.useProgram(p);
+      gl.uniform1f(gl.getUniformLocation(p, 'uKScale'), this.kScale);
+
+      this._bindTargets([this.layersA.dryK]);
+      this._bindTex(0, p, 'uSrc', srcK);
+      this._drawQuad();
+
+      this._bindTargets([this.layersA.dryS]);
+      this._bindTex(0, p, 'uSrc', srcS);
+      this._drawQuad();
+
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.deleteTexture(srcK);
+      gl.deleteTexture(srcS);
+
+      this.hasPaint = true;
+      this.render(true);
+      return true;
     }
   }
 

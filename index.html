@@ -12,6 +12,7 @@
   <script defer src="src/pigments.js"></script>
   <script defer src="src/paper.js"></script>
   <script defer src="src/templates.js"></script>
+  <script defer src="src/storage.js"></script>
   <script defer src="src/simulation.js"></script>
   <script defer src="src/fallback2d.js"></script>
   <script defer src="src/brushes.js"></script>
@@ -153,7 +154,18 @@
         </div>
       </section>
 
+      <section class="saved-section" id="savedSection" hidden aria-label="Your saved drawings">
+        <div class="section-head">
+          <h2 class="section-title">Your Saved Drawings</h2>
+          <span class="section-sub">Saved locally in this browser</span>
+        </div>
+        <div class="saved-grid" id="savedGrid" role="list"></div>
+      </section>
+
       <section class="home-gallery" aria-label="Sheets and coloring book pages">
+        <div class="section-head">
+          <h2 class="section-title">Sheets &amp; Coloring Book</h2>
+        </div>
         <div class="template-grid" id="templateGrid" role="list">
           <!-- Populated dynamically from Aquarelle.Templates.LIST -->
         </div>
@@ -237,7 +249,14 @@
 
         <span role="separator" aria-orientation="vertical" class="tb-sep"></span>
 
-        <div role="group" aria-label="Export and inspector" class="action-group">
+        <div role="group" aria-label="Save, export and inspector" class="action-group">
+          <button type="button" class="pill-btn" id="btnSaveDrawing" title="Save drawing locally">
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M5 4h11l3 3v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1Z" />
+              <path d="M8 4v5h7V4M8 21v-6h8v6" />
+            </svg>
+            <span class="btn-label" id="saveBtnLabel">Save</span>
+          </button>
           <button type="button" class="pill-btn accent-btn" id="btnExport" title="Export artwork as PNG">
             <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
               <path d="M12 3v12m0 0-4-4m4 4 4-4" />
