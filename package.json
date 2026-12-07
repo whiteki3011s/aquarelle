@@ -1,0 +1,26 @@
+{
+  "name": "aquarelle",
+  "version": "1.0.0",
+  "description": "A self-contained browser watercolor painting studio and coloring book built with HTML, CSS, JavaScript, HTML5 Canvas, and WebGL2 ping-pong shaders",
+  "main": "index.html",
+  "scripts": {
+    "start": "python3 -m http.server 8000",
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/whiteki3011s/aquarelle.git"
+  },
+  "keywords": [
+    "watercolor",
+    "painting",
+    "canvas",
+    "webgl",
+    "art"
+  ],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "@vercel/speed-insights": "^1.0.12"
+  }
+}
