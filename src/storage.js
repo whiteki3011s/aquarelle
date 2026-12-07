@@ -20,6 +20,13 @@
   const DB_STORE = 'drawings';
   const MAX_SAVED = 12;
 
+  function isSafeRasterDataUrl(url) {
+    return (
+      typeof url === 'string' &&
+      /^data:image\/(png|webp|jpeg);base64,[A-Za-z0-9+/=]+$/.test(url)
+    );
+  }
+
   let dbPromise = null;
 
   function openDB() {
@@ -275,15 +282,19 @@
       };
     }
 
-    try {
-      const fallbackUrl = localStorage.getItem(LS_FALLBACK_PREFIX + id);
-      if (fallbackUrl) {
-        return { type: 'image', dataUrl: fallbackUrl };
+    const fallbackUrl = (() => {
+      try {
+        return localStorage.getItem(LS_FALLBACK_PREFIX + id);
+      } catch (_) {
+        return null;
       }
-    } catch (_) {}
+    })();
+    if (isSafeRasterDataUrl(fallbackUrl)) {
+      return { type: 'image', dataUrl: fallbackUrl };
+    }
 
     const meta = readGalleryIndex().find((m) => m.id === id);
-    if (meta && meta.thumbDataUrl) {
+    if (meta && isSafeRasterDataUrl(meta.thumbDataUrl)) {
       return { type: 'image', dataUrl: meta.thumbDataUrl };
     }
     return null;

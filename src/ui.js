@@ -177,7 +177,7 @@
 
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = 'pan-btn';
+      btn.className = pig.cuteOnly ? 'pan-btn cute-only-pan' : 'pan-btn';
       btn.dataset.pigmentId = pig.id;
       btn.setAttribute('aria-pressed', pig.id === state.activePigmentId ? 'true' : 'false');
       btn.title = `${pig.name} (${pig.code}) · Shift+Click to drop into Mixing Well`;
@@ -222,7 +222,109 @@
     const freePickerSwatch = document.getElementById('freePickerSwatch');
     const pickerWell = freeColorPicker.closest('.picker-well');
 
+    // Cute Mode "Surprise me" 3-Pigment Palette Moods
+    const SURPRISE_PALETTES = [
+      { name: 'Sleepy Lavender Morning', pigments: ['lavender', 'blush-pink', 'baby-blue'] },
+      { name: 'Strawberry Matcha Picnic', pigments: ['blush-pink', 'mint', 'butter'] },
+      { name: 'Peach Blossom Tea', pigments: ['peach', 'blush-pink', 'butter'] },
+      { name: 'Seafoam Cloud Drift', pigments: ['mint', 'baby-blue', 'cerulean'] },
+      { name: 'Honeyed Marigold Noon', pigments: ['butter', 'yellow-ochre', 'peach'] },
+      { name: 'Blueberry Milkshake Sky', pigments: ['baby-blue', 'lavender', 'ultramarine'] },
+      { name: 'Cottage Herb Garden', pigments: ['sap-green', 'mint', 'yellow-ochre'] },
+      { name: 'Apricot Dusk Ribbon', pigments: ['peach', 'quinacridone-rose', 'lavender'] },
+      { name: 'Pressed Violet Letter', pigments: ['lavender', 'cobalt-blue', 'blush-pink'] },
+      { name: 'Rainy Teacup Window', pigments: ['paynes-grey', 'baby-blue', 'lavender'] },
+      { name: 'Lemon Drop Meadow', pigments: ['butter', 'lemon-yellow', 'mint'] },
+      { name: 'Rosy Shell Shore', pigments: ['blush-pink', 'peach', 'baby-blue'] },
+    ];
+
+    const btnSurprisePalette = document.getElementById('btnSurprisePalette');
+    const surpriseCard = document.getElementById('surpriseCard');
+    const surpriseNameEl = document.getElementById('surpriseName');
+    const surpriseSwatchesEl = document.getElementById('surpriseSwatches');
+    const btnRerollSurprise = document.getElementById('btnRerollSurprise');
+    const btnCloseSurprise = document.getElementById('btnCloseSurprise');
+    let activeSurprise = null;
+
+    function clearSurpriseHighlight() {
+      for (const btn of panButtons.values()) {
+        btn.classList.remove('is-suggested');
+      }
+    }
+
+    function hideSurpriseCard() {
+      activeSurprise = null;
+      if (surpriseCard) surpriseCard.hidden = true;
+      clearSurpriseHighlight();
+    }
+
+    function renderSurpriseCard() {
+      if (!surpriseCard || !surpriseSwatchesEl || !activeSurprise) return;
+      surpriseNameEl.textContent = activeSurprise.name;
+      surpriseSwatchesEl.innerHTML = '';
+      clearSurpriseHighlight();
+
+      activeSurprise.pigments.forEach((pigId) => {
+        const pig = Pigments.BY_ID[pigId];
+        if (!pig) return;
+        const panBtn = panButtons.get(pigId);
+        if (panBtn) panBtn.classList.add('is-suggested');
+
+        const chip = document.createElement('button');
+        chip.type = 'button';
+        chip.className = 'surprise-chip';
+        chip.dataset.pigmentId = pigId;
+        const isCurrent = state.colorSource === 'pigment' && state.activePigmentId === pigId;
+        chip.setAttribute('aria-pressed', isCurrent ? 'true' : 'false');
+
+        const dot = document.createElement('span');
+        dot.className = 'surprise-chip-dot';
+        const wash = Pigments.kmToSrgb(pig.K, pig.S, 0.48).hex;
+        const deep = Pigments.kmToSrgb(pig.K, pig.S, 1.3).hex;
+        dot.style.background = `radial-gradient(circle at 35% 35%, ${wash}, ${deep})`;
+
+        const label = document.createElement('span');
+        label.className = 'surprise-chip-name';
+        label.textContent = pig.name;
+
+        chip.append(dot, label);
+        chip.addEventListener('click', () => {
+          callbacks.onSelectPigment(pigId);
+          announce(`Selected ${pig.name} from ${activeSurprise.name}`);
+        });
+        surpriseSwatchesEl.appendChild(chip);
+      });
+    }
+
+    function pickSurprisePalette() {
+      const pool = activeSurprise
+        ? SURPRISE_PALETTES.filter((p) => p.name !== activeSurprise.name)
+        : SURPRISE_PALETTES;
+      const picked = pool[Math.floor(Math.random() * pool.length)] || SURPRISE_PALETTES[0];
+      activeSurprise = picked;
+      if (mixerDrawer && !mixerDrawer.hidden) {
+        setMixerOpen(false);
+      }
+      surpriseCard.hidden = false;
+      callbacks.onSelectPigment(picked.pigments[0]);
+      renderSurpriseCard();
+      announce(`Palette mood: ${picked.name}`);
+    }
+
+    if (btnSurprisePalette) {
+      btnSurprisePalette.addEventListener('click', pickSurprisePalette);
+    }
+    if (btnRerollSurprise) {
+      btnRerollSurprise.addEventListener('click', pickSurprisePalette);
+    }
+    if (btnCloseSurprise) {
+      btnCloseSurprise.addEventListener('click', hideSurpriseCard);
+    }
+
     function setMixerOpen(open) {
+      if (open && surpriseCard && !surpriseCard.hidden) {
+        hideSurpriseCard();
+      }
       mixerDrawer.hidden = !open;
       btnToggleMixer.setAttribute('aria-expanded', open ? 'true' : 'false');
     }
@@ -409,8 +511,19 @@
         playThemeAnimation(next, sourceBtn);
       }
       document.documentElement.dataset.theme = next;
-      if (next !== 'cute' && (state.toolId === 'bows' || state.toolId === 'butterfly')) {
-        callbacks.onSelectTool('round');
+      if (next !== 'cute') {
+        if (state.toolId === 'bows' || state.toolId === 'butterfly') {
+          callbacks.onSelectTool('round');
+        }
+        const activePig = Pigments.BY_ID[state.activePigmentId];
+        if (state.colorSource === 'pigment' && activePig && activePig.cuteOnly) {
+          callbacks.onSelectPigment('ultramarine');
+        }
+        if (typeof hideSurpriseCard === 'function') {
+          hideSurpriseCard();
+        }
+      } else if (pansEl && prev !== 'cute') {
+        pansEl.scrollLeft = 0;
       }
       themeButtons.forEach((btn) => {
         btn.setAttribute('aria-pressed', btn.dataset.themeChoice === next ? 'true' : 'false');
@@ -446,7 +559,12 @@
         const img = document.createElement('img');
         img.className = 'saved-thumb';
         img.alt = item.name || 'Saved drawing';
-        img.src = item.thumbDataUrl;
+        if (
+          typeof item.thumbDataUrl === 'string' &&
+          /^data:image\/(png|webp|jpeg);base64,[A-Za-z0-9+/=]+$/.test(item.thumbDataUrl)
+        ) {
+          img.src = item.thumbDataUrl;
+        }
 
         const meta = document.createElement('div');
         meta.className = 'template-meta';
@@ -727,6 +845,18 @@
       const color = state.activeColor;
       const swatchPreview = Pigments.kmToSrgb(color.K, color.S, 0.95).hex;
       const washPreview = Pigments.kmToSrgb(color.K, color.S, 0.42).hex;
+      const cupTint = Pigments.kmToSrgb(color.K, color.S, 0.62);
+      document.documentElement.style.setProperty(
+        '--cute-pigment-rgb',
+        `${cupTint.r}, ${cupTint.g}, ${cupTint.b}`
+      );
+      if (activeSurprise && surpriseCard && !surpriseCard.hidden) {
+        Array.from(surpriseSwatchesEl.querySelectorAll('.surprise-chip')).forEach((chip) => {
+          const pressed =
+            state.colorSource === 'pigment' && chip.dataset.pigmentId === state.activePigmentId;
+          chip.setAttribute('aria-pressed', pressed ? 'true' : 'false');
+        });
+      }
       const swatchEl = document.getElementById('activeSwatchPreview');
       swatchEl.style.background = `radial-gradient(circle at 35% 35%, ${washPreview}, ${swatchPreview})`;
       document.getElementById('activePigmentName').textContent = color.name;

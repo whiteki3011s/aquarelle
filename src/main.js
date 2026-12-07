@@ -426,6 +426,42 @@
     let pinchState = null;
     let pendingTouch = null;
 
+    const strokeSparkleColors = ['#e47ba4', '#f3a6c5', '#f0bf86', '#dc6a96'];
+
+    function spawnStrokeSparkles(clientX, clientY) {
+      if (document.documentElement.dataset.theme !== 'cute') return;
+      if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        return;
+      }
+
+      const burst = document.createElement('div');
+      burst.className = 'cute-stroke-sparkles';
+      burst.setAttribute('aria-hidden', 'true');
+      burst.style.left = `${clientX}px`;
+      burst.style.top = `${clientY}px`;
+
+      const baseAngle = Math.random() * Math.PI * 2;
+      const count = 4;
+      for (let i = 0; i < count; i++) {
+        const ang = baseAngle + (i * Math.PI * 2) / count + (Math.random() - 0.5) * 0.45;
+        const dist = 16 + Math.random() * 14;
+        const sp = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        sp.setAttribute('class', 'css-sp');
+        sp.setAttribute('viewBox', '0 0 24 24');
+        sp.setAttribute('fill', strokeSparkleColors[i % strokeSparkleColors.length]);
+        sp.style.setProperty('--sx', `${(Math.cos(ang) * dist).toFixed(1)}px`);
+        sp.style.setProperty('--sy', `${(Math.sin(ang) * dist).toFixed(1)}px`);
+        sp.style.setProperty('--sr', `${Math.round((Math.random() - 0.5) * 70)}deg`);
+        const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+        path.setAttribute('d', 'M12 2 14.3 9.7 22 12l-7.7 2.3L12 22l-2.3-7.7L2 12l7.7-2.3Z');
+        sp.appendChild(path);
+        burst.appendChild(sp);
+      }
+
+      document.body.appendChild(burst);
+      setTimeout(() => burst.remove(), 550);
+    }
+
     function cancelPendingTouch() {
       if (!pendingTouch) return;
       clearTimeout(pendingTouch.timer);
@@ -440,6 +476,7 @@
       activeStrokePointerId = p.pointerId;
       const pt = clientToNorm(p.clientX, p.clientY);
       strokeCtrl.begin(pt.x, pt.y, p.pressure, 'touch', p.altKey);
+      spawnStrokeSparkles(p.clientX, p.clientY);
       sim.render(true);
       syncRuntime();
     }
@@ -546,6 +583,7 @@
       activeStrokePointerId = e.pointerId;
       const pt = clientToNorm(e.clientX, e.clientY);
       strokeCtrl.begin(pt.x, pt.y, e.pressure, e.pointerType, e.altKey);
+      spawnStrokeSparkles(e.clientX, e.clientY);
       sim.render(true);
       syncRuntime();
       updateCursor(e);

@@ -14,11 +14,72 @@
   const PAPER_REFLECTANCE = [0.96, 0.97, 0.975, 0.98];
 
   /**
-   * 14 classic artist watercolor pigments with calibrated 4-band K & S,
+   * 6 Cute Mode pastel watercolor pans (placed first in tray, hidden in Normal mode)
+   * plus 14 classic artist watercolor pigments with calibrated 4-band K & S,
    * granulation propensity (0 = staining/smooth, 1 = heavy flocculation),
    * and staining factor (resistance to lifting).
    */
   const PIGMENTS = [
+    {
+      id: 'blush-pink',
+      name: 'Blush Pink',
+      code: 'PW6/PV19',
+      cuteOnly: true,
+      K: [0.231, 0.457, 0.225, 0.01],
+      S: [0.254, 0.231, 0.242, 0.305],
+      granulation: 0.14,
+      staining: 0.32,
+    },
+    {
+      id: 'peach',
+      name: 'Peach',
+      code: 'PW6/PO73',
+      cuteOnly: true,
+      K: [0.541, 0.366, 0.142, 0.01],
+      S: [0.216, 0.243, 0.253, 0.309],
+      granulation: 0.16,
+      staining: 0.30,
+    },
+    {
+      id: 'lavender',
+      name: 'Lavender',
+      code: 'PW6/PV15',
+      cuteOnly: true,
+      K: [0.043, 0.392, 0.359, 0.244],
+      S: [0.294, 0.235, 0.238, 0.253],
+      granulation: 0.22,
+      staining: 0.28,
+    },
+    {
+      id: 'mint',
+      name: 'Mint',
+      code: 'PW6/PG7',
+      cuteOnly: true,
+      K: [0.294, 0.072, 0.415, 0.529],
+      S: [0.251, 0.279, 0.229, 0.221],
+      granulation: 0.14,
+      staining: 0.35,
+    },
+    {
+      id: 'baby-blue',
+      name: 'Baby Blue',
+      code: 'PW6/PB29',
+      cuteOnly: true,
+      K: [0.022, 0.171, 0.434, 0.529],
+      S: [0.303, 0.262, 0.228, 0.223],
+      granulation: 0.20,
+      staining: 0.26,
+    },
+    {
+      id: 'butter',
+      name: 'Butter',
+      code: 'PW6/PY150',
+      cuteOnly: true,
+      K: [0.663, 0.126, 0.04, 0.01],
+      S: [0.210, 0.284, 0.288, 0.310],
+      granulation: 0.15,
+      staining: 0.28,
+    },
     {
       id: 'ultramarine',
       name: 'Ultramarine',
